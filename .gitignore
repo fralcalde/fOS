@@ -1,0 +1,9 @@
+*.bin
+*.tsk
+*.tsko
+*.sym
+*.img
+*.o
+*.d
+*.bin.elf
+.gdb_history

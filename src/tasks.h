@@ -1,0 +1,48 @@
+/* ** por compatibilidad se omiten tildes **
+================================================================================
+ TALLER System Programming - ORGANIZACION DE COMPUTADOR II - FCEN
+================================================================================
+
+  Declaracion de las rutinas asociadas a las tareas
+*/
+
+#ifndef __TASK_H__
+#define __TASK_H__
+#define unused __attribute__((unused))
+
+#include "bitmap.h"
+#include "defines.h"
+#include "gdt.h"
+#include "screen.h"
+#include "task_defines.h"
+#include "tss.h"
+#include "types.h"
+
+typedef size_t task_id;
+
+typedef struct task_block {
+  task_id id;          // task_id.
+  int16_t selector;    // Task gdt selector
+  task_state_t state;  // Should the scheduler run this task?
+  byte *vspace_bitmap; // Page frame management bitmap.
+  size_t used_pages;   // Amount of used pages.
+  char stdin;          // Standard input (keyboard)
+} task_block;
+
+static task_block *task_blocks = (task_block *)TASK_BLOCKS_PAGE;
+
+// The task to send stdin to.
+static unused task_id selected_task = 0;
+
+void tasks_init(void);
+void sycall_topo(task_block *);
+void tasks_syscall_draw(ca *viewport);
+void tasks_screen_update(void);
+void tasks_screen_draw(void);
+void tasks_input_process(uint8_t scancode);
+void tasks_tick(void);
+
+void syscall_waitchar();
+char syscall_getchar();
+
+#endif //  __TASK_H__

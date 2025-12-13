@@ -1,0 +1,56 @@
+/* ** por compatibilidad se omiten tildes **
+================================================================================
+ TRABAJO PRACTICO 3 - System Programming - ORGANIZACION DE COMPUTADOR II - FCEN
+================================================================================
+
+  Declaracion de funciones del manejador de memoria
+*/
+
+#ifndef __MMU_H__
+#define __MMU_H__
+
+#include "bitmap.h"
+#include "types.h"
+
+typedef struct pd_entry_t {
+  uint32_t attrs : 12;
+  uint32_t pt : 20;
+} __attribute__((packed)) pd_entry_t;
+
+typedef struct pt_entry_t {
+  uint32_t attrs : 12;
+  uint32_t page : 20;
+} __attribute__((packed)) pt_entry_t;
+
+typedef struct page_bitmap_t {
+  unsigned value : 1;
+} __attribute__((packed)) page_bitmap_t;
+
+void mmu_init(void);
+
+paddr_t mmu_next_free_kernel_page(void);
+
+paddr_t mmu_next_free_user_page(void);
+
+void mmu_map_page(uint32_t cr3, vaddr_t virt, paddr_t phy, uint32_t attrs);
+
+paddr_t mmu_unmap_page(uint32_t cr3, vaddr_t virt);
+
+paddr_t mmu_init_kernel_dir(void);
+
+paddr_t mmu_init_task_dir(paddr_t phy_start);
+
+void mmu_init_task_bitmap(byte *vspace_bitmap);
+
+void mmu_init_bitmaps();
+
+bool page_fault_handler(vaddr_t virt);
+
+// Page frame allocator
+void *mmu_pfalloc(size_t pages);
+void mmu_pffree(vaddr_t virt);
+
+void *mmu_malloco(size_t bytes);
+void mmu_free(vaddr_t virt);
+
+#endif //  __MMU_H__
