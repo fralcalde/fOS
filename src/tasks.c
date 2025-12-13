@@ -34,7 +34,7 @@ static size_t create_task(paddr_t addr) {
   }
   kassert(gdt_id < GDT_COUNT, "No hay entradas disponibles en la GDT");
 
-  task_block *tb = task_blocks;
+  task_block_t *tb = task_blocks;
   size_t i = 0;
   while (i < MAX_TASKS && tb->state != TASK_SLOT_FREE) {
     i++;
@@ -77,8 +77,8 @@ void tasks_init(void) {
 }
 
 // Asume table has enough space.
-void syscall_topo(task_block *table) {
-  task_block *tb = task_blocks;
+void syscall_topo(task_block_t *table) {
+  task_block_t *tb = task_blocks;
   for (size_t i = 0; i < MAX_TASKS; i++) {
     *(table + i) = *(tb + i);
   }
@@ -156,7 +156,7 @@ char *key_dev = (char *)KEYBOARD_DEV;
  */
 void tasks_input_process(uint8_t scancode) {
   uint8_t *keyboard_state = (uint8_t *)&ENVIRONMENT->keyboard;
-  task_block *sel_tb = &task_blocks[selected_task];
+  task_block_t *sel_tb = &task_blocks[selected_task];
   keyboard_state[scancode & 0x7F] = (scancode & 0x80) == 0;
 
   // If user presses 'Tab' select next task
@@ -173,7 +173,7 @@ void tasks_input_process(uint8_t scancode) {
 }
 
 void syscall_waitchar() {
-  task_block *current_tb = &task_blocks[current_task];
+  task_block_t *current_tb = &task_blocks[current_task];
   current_tb->state = TASK_WAIT_STDIN;
 }
 
