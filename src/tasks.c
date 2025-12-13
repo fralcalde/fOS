@@ -9,10 +9,8 @@
 #include "bitmap.h"
 #include "colors.h"
 #include "defines.h"
-#include "i386.h"
 #include "kassert.h"
 #include "keyboard_input.h"
-#include "mmu.h"
 #include "sched.h"
 #include "screen.h"
 #include "shared.h"
@@ -146,9 +144,6 @@ void tasks_screen_draw(void) {
                   C_BG_BLACK);
   tasks_screen_update();
 }
-
-#define KEYBOARD_DEV 0x22000
-char *key_dev = (char *)KEYBOARD_DEV;
 
 /**
  * Updates shared structures when keyboard interrupts happen.

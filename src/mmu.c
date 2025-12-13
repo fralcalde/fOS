@@ -339,7 +339,7 @@ bool page_fault_handler(vaddr_t virt) {
  */
 void *mmu_pfalloc(size_t pages) {
   size_t cr3 = rcr3();
-  task_block *tb = &task_blocks[current_task];
+  task_block_t *tb = &task_blocks[current_task];
   byte *task_bitmap = tb->vspace_bitmap;
 
   // Search for free contigous pages on virtual space bitmap and set them.
@@ -373,7 +373,7 @@ void *mmu_pfalloc(size_t pages) {
 void mmu_pffree(vaddr_t virt) {
   kassert(virt % PAGE_SIZE == 0, "vaddr is not a page frame address.");
   size_t cr3 = rcr3();
-  task_block *tb = &task_blocks[current_task];
+  task_block_t *tb = &task_blocks[current_task];
   byte *task_bitmap = tb->vspace_bitmap;
   uint32_t pd_index = VIRT_PAGE_DIR(virt);
   uint32_t pt_index = VIRT_PAGE_TABLE(virt);
