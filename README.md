@@ -7,7 +7,7 @@ Multi-task IA32 kernel. Protected mode. 4KB paging enabled.
 To expand on the kernel developed during the course of "AyOC".
 The topics on which I found an interest are:
 
-- A malloc/free style interface so tasks are able to memory resources.
+- A malloc/free style interface so tasks are able to request memory resources.
 - A task block (a la linux's process blocks) that tracks important task details
 like used memory.
 - Ability to select a task and send user input to it via keyboard.
@@ -34,6 +34,11 @@ Another bitmap tracks used and free pages in virtual address space.
 If multiple pages are needed to satisfy the user's needs, the allocator assures
 that pages are *contiguous in virtual space*. This is not the case for physical
 space addresses.
+
+References:
+
+- [Page frame allocator > bitmap](https://wiki.osdev.org/Page_Frame_Allocation#Bitmap).
+- [Real malloc used in linux](http://www.malloc.de/en/) to see the real challenge.
 
 ## Task block
 
