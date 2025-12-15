@@ -27,22 +27,16 @@ typedef struct page_bitmap_t {
 } __attribute__((packed)) page_bitmap_t;
 
 void mmu_init(void);
-
-paddr_t mmu_next_free_kernel_page(void);
-
-paddr_t mmu_next_free_user_page(void);
-
-void mmu_map_page(uint32_t cr3, vaddr_t virt, paddr_t phy, uint32_t attrs);
-
-paddr_t mmu_unmap_page(uint32_t cr3, vaddr_t virt);
-
+void mmu_enable_paging(void);
 paddr_t mmu_init_kernel_dir(void);
-
 paddr_t mmu_init_task_dir(paddr_t phy_start);
-
+void mmu_init_bitmaps();
 void mmu_init_task_bitmap(byte *vspace_bitmap);
 
-void mmu_init_bitmaps();
+paddr_t mmu_next_free_kernel_page(void);
+paddr_t mmu_next_free_user_page(void);
+void mmu_map_page(uint32_t cr3, vaddr_t virt, paddr_t phy, uint32_t attrs);
+paddr_t mmu_unmap_page(uint32_t cr3, vaddr_t virt);
 
 bool page_fault_handler(vaddr_t virt);
 
@@ -50,6 +44,7 @@ bool page_fault_handler(vaddr_t virt);
 void *mmu_pfalloc(size_t pages);
 void mmu_pffree(vaddr_t virt);
 
+// Malloco / free
 void *mmu_malloco(size_t bytes);
 void mmu_free(vaddr_t virt);
 

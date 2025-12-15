@@ -15,8 +15,7 @@ extern idt_init
 extern screen_draw_layout
 extern pic_reset
 extern pic_enable
-extern mmu_init_kernel_dir
-extern mmu_init_bitmaps
+extern mmu_init
 extern tss_init
 extern tasks_screen_draw
 extern sched_init
@@ -111,21 +110,8 @@ modo_protegido:
     ; COMPLETAR - Inicializar pantalla
 		call screen_draw_layout
 
-    ; Inicializar el directorio de paginas
-		call mmu_init_kernel_dir
-
-
-    ; Cargar directorio de paginas
-		; shl eax, 12
-		mov cr3, eax
-
-    ; Habilitar paginacion
-		mov eax, cr0
-		or eax, 0x80000001 ; Set CR0.PG = 1; CR0.PE = 1
-		mov cr0, eax
-
-		; Inicializar mmu bitmaps
-		call mmu_init_bitmaps
+		; Initialize MMU
+		call mmu_init
 
     ; Inicializar tss
 		call tss_init

@@ -53,42 +53,17 @@ static inline void zero_page(paddr_t addr) {
   kmemset((void *)addr, 0x00, PAGE_SIZE);
 }
 
-void mmu_init(void) {
-  // mmu_init_kernel_dir();
-  // Cannot initialize heap table here because the cr3 for paging isn't
-  // loaded yet!!
-  // See `kernel.asm` to check when the heap table is initialized.
-  // mmu_init_heap_table();
+void mmu_init() {
+  paddr_t page_directory = mmu_init_kernel_dir();
+  lcr3(page_directory);
+  mmu_enable_paging();
+  mmu_init_bitmaps();
 }
 
-/**
- * mmu_next_free_kernel_page devuelve la dirección física de la próxima página
- * de kernel disponible. Las páginas se obtienen en forma incremental, siendo la
- * primera: next_free_kernel_page
- * @return devuelve la dirección de memoria de comienzo de la próxima página
- * libre de kernel
- */
-paddr_t mmu_next_free_kernel_page(void) {
-  size_t bitpos = bitmap_search((byte *)kpage_bitmap, false, 0, PAGE_SIZE);
-  bitmap_set((byte *)kpage_bitmap, bitpos);
-  paddr_t requested_page = bitpos * PAGE_SIZE + KERNEL_FREE_PAGES_START;
-
-  kassert(requested_page < USER_FREE_PAGES_START,
-          "Ran out of free kernel pages.");
-  return requested_page;
-}
-
-/**
- * mmu_next_free_user_page devuelve la dirección de la próxima página de usuario
- * disponible
- * @return devuelve la dirección de memoria de comienzo de la próxima página
- * libre de usuario
- */
-paddr_t mmu_next_free_user_page(void) {
-  size_t bitpos = bitmap_search((byte *)upage_bitmap, false, 0, PAGE_SIZE);
-  bitmap_set((byte *)upage_bitmap, bitpos);
-  paddr_t requested_page = bitpos * PAGE_SIZE + USER_FREE_PAGES_START;
-  return requested_page;
+void mmu_enable_paging() {
+  uint32_t cr0 = rcr0();
+  cr0 = cr0 | 0x80000001; // Set CR0.PG = 1; CR0.PE = 1
+  lcr0(cr0);
 }
 
 /**
@@ -135,6 +110,106 @@ paddr_t mmu_init_kernel_dir(void) {
   tlbflush();
 
   return KERNEL_PAGE_DIR;
+}
+
+/**
+ * mmu_init_task_dir inicializa las estructuras de paginación vinculadas a una
+ * tarea cuyo código se encuentra en la dirección phy_start
+ * @param phy_start es la dirección donde comienzan las dos páginas de código
+ * de la tarea asociada a esta llamada
+ * @return el contenido que se ha de cargar en un registro CR3 para la tarea
+ * asociada a esta llamada
+ */
+paddr_t mmu_init_task_dir(paddr_t phy_start) {
+  pd_entry_t *tpd = (pd_entry_t *)mmu_next_free_kernel_page();
+
+  // Must clean the page if we want to initialize the paging structures.
+  zero_page((paddr_t)tpd);
+
+  // Mapeamos el area de kernel para esta tarea.
+  // Identity mapping. 0x0 -> 0x3FFFFF
+  for (uint32_t i = 0; i < 1024; i++) {
+    mmu_map_page((uint32_t)tpd, i * PAGE_SIZE, i * PAGE_SIZE, MMU_P);
+  }
+
+  // Mapeo e inicializo el virtual space bitmap
+  paddr_t vspace_bm = mmu_next_free_kernel_page();
+  mmu_map_page((uint32_t)tpd, TASK_BITMAP, vspace_bm, MMU_P | MMU_W);
+  mmu_init_task_bitmap((byte *)vspace_bm);
+
+  // Código de tarea en phy_start <-> Código en memoria virtual
+  for (uint32_t i = 0; i < TASK_CODE_PAGES; i++) {
+    mmu_map_page((uint32_t)tpd, TASK_CODE_VIRTUAL + i * PAGE_SIZE,
+                 phy_start + i * PAGE_SIZE, MMU_U | MMU_P);
+  }
+
+  // Stack de la tarea en area de usuario <-> stack en memoria virtual
+  // Notar que el stack crece para arriba.
+  paddr_t stack = mmu_next_free_user_page();
+  mmu_map_page((uint32_t)tpd, TASK_STACK_BASE - PAGE_SIZE, stack,
+               MMU_U | MMU_W | MMU_P);
+
+  // Memoria compartida
+  mmu_map_page((uint32_t)tpd, TASK_SHARED_PAGE, SHARED, MMU_U | MMU_P);
+
+  return (paddr_t)tpd;
+}
+
+void mmu_init_bitmaps() {
+  zero_page(KERNEL_PAGE_BITMAP);
+  zero_page(USER_PAGE_BITMAP);
+}
+
+/**
+ * Todas las tasks inicializan su virtual space bitmap
+ * de la misma forma.
+ */
+void mmu_init_task_bitmap(byte *vspace_bitmap) {
+  size_t task_bitmap_pos = (TASK_BITMAP - USER_FREE_PAGES_START) / PAGE_SIZE;
+  size_t code_start_pos =
+      (TASK_CODE_VIRTUAL - USER_FREE_PAGES_START) / PAGE_SIZE;
+  size_t stack_pos =
+      (TASK_STACK_BASE - PAGE_SIZE - USER_FREE_PAGES_START) / PAGE_SIZE;
+  size_t shared_pos = (TASK_SHARED_PAGE - USER_FREE_PAGES_START) / PAGE_SIZE;
+  size_t on_demand_pos =
+      (ON_DEMAND_MEM_START_VIRTUAL - USER_FREE_PAGES_START) / PAGE_SIZE;
+
+  bitmap_set(vspace_bitmap, task_bitmap_pos);
+  bitmap_set(vspace_bitmap, code_start_pos);
+  bitmap_set(vspace_bitmap, code_start_pos + 1);
+  bitmap_set(vspace_bitmap, stack_pos);
+  bitmap_set(vspace_bitmap, shared_pos);
+  bitmap_set(vspace_bitmap, on_demand_pos);
+}
+
+/**
+ * mmu_next_free_kernel_page devuelve la dirección física de la próxima página
+ * de kernel disponible. Las páginas se obtienen en forma incremental, siendo la
+ * primera: next_free_kernel_page
+ * @return devuelve la dirección de memoria de comienzo de la próxima página
+ * libre de kernel
+ */
+paddr_t mmu_next_free_kernel_page(void) {
+  size_t bitpos = bitmap_search((byte *)kpage_bitmap, false, 0, PAGE_SIZE);
+  bitmap_set((byte *)kpage_bitmap, bitpos);
+  paddr_t requested_page = bitpos * PAGE_SIZE + KERNEL_FREE_PAGES_START;
+
+  kassert(requested_page < USER_FREE_PAGES_START,
+          "Ran out of free kernel pages.");
+  return requested_page;
+}
+
+/**
+ * mmu_next_free_user_page devuelve la dirección de la próxima página de usuario
+ * disponible
+ * @return devuelve la dirección de memoria de comienzo de la próxima página
+ * libre de usuario
+ */
+paddr_t mmu_next_free_user_page(void) {
+  size_t bitpos = bitmap_search((byte *)upage_bitmap, false, 0, PAGE_SIZE);
+  bitmap_set((byte *)upage_bitmap, bitpos);
+  paddr_t requested_page = bitpos * PAGE_SIZE + USER_FREE_PAGES_START;
+  return requested_page;
 }
 
 /**
@@ -241,77 +316,7 @@ void copy_page(paddr_t dst_addr, paddr_t src_addr) {
   mmu_unmap_page(cr3, DST_VIRT_PAGE);
 }
 
-/**
- * mmu_init_task_dir inicializa las estructuras de paginación vinculadas a una
- * tarea cuyo código se encuentra en la dirección phy_start
- * @param phy_start es la dirección donde comienzan las dos páginas de código
- * de la tarea asociada a esta llamada
- * @return el contenido que se ha de cargar en un registro CR3 para la tarea
- * asociada a esta llamada
- */
-paddr_t mmu_init_task_dir(paddr_t phy_start) {
-  pd_entry_t *tpd = (pd_entry_t *)mmu_next_free_kernel_page();
-
-  // Must clean the page if we want to initialize the paging structures.
-  zero_page((paddr_t)tpd);
-
-  // Mapeamos el area de kernel para esta tarea.
-  // Identity mapping. 0x0 -> 0x3FFFFF
-  for (uint32_t i = 0; i < 1024; i++) {
-    mmu_map_page((uint32_t)tpd, i * PAGE_SIZE, i * PAGE_SIZE, MMU_P);
-  }
-
-  // Mapeo e inicializo el virtual space bitmap
-  paddr_t vspace_bm = mmu_next_free_kernel_page();
-  mmu_map_page((uint32_t)tpd, TASK_BITMAP, vspace_bm, MMU_P | MMU_W);
-  mmu_init_task_bitmap((byte *)vspace_bm);
-
-  // Código de tarea en phy_start <-> Código en memoria virtual
-  for (uint32_t i = 0; i < TASK_CODE_PAGES; i++) {
-    mmu_map_page((uint32_t)tpd, TASK_CODE_VIRTUAL + i * PAGE_SIZE,
-                 phy_start + i * PAGE_SIZE, MMU_U | MMU_P);
-  }
-
-  // Stack de la tarea en area de usuario <-> stack en memoria virtual
-  // Notar que el stack crece para arriba.
-  paddr_t stack = mmu_next_free_user_page();
-  mmu_map_page((uint32_t)tpd, TASK_STACK_BASE - PAGE_SIZE, stack,
-               MMU_U | MMU_W | MMU_P);
-
-  // Memoria compartida
-  mmu_map_page((uint32_t)tpd, TASK_SHARED_PAGE, SHARED, MMU_U | MMU_P);
-
-  return (paddr_t)tpd;
-}
-
-/**
- * Todas las tasks inicializan su virtual space bitmap
- * de la misma forma.
- */
-void mmu_init_task_bitmap(byte *vspace_bitmap) {
-  size_t task_bitmap_pos = (TASK_BITMAP - USER_FREE_PAGES_START) / PAGE_SIZE;
-  size_t code_start_pos =
-      (TASK_CODE_VIRTUAL - USER_FREE_PAGES_START) / PAGE_SIZE;
-  size_t stack_pos =
-      (TASK_STACK_BASE - PAGE_SIZE - USER_FREE_PAGES_START) / PAGE_SIZE;
-  size_t shared_pos = (TASK_SHARED_PAGE - USER_FREE_PAGES_START) / PAGE_SIZE;
-  size_t on_demand_pos =
-      (ON_DEMAND_MEM_START_VIRTUAL - USER_FREE_PAGES_START) / PAGE_SIZE;
-
-  bitmap_set(vspace_bitmap, task_bitmap_pos);
-  bitmap_set(vspace_bitmap, code_start_pos);
-  bitmap_set(vspace_bitmap, code_start_pos + 1);
-  bitmap_set(vspace_bitmap, stack_pos);
-  bitmap_set(vspace_bitmap, shared_pos);
-  bitmap_set(vspace_bitmap, on_demand_pos);
-}
-
 uint32_t test() { return (uint32_t)mmu_init_task_dir(0x18000); }
-
-void mmu_init_bitmaps() {
-  zero_page(KERNEL_PAGE_BITMAP);
-  zero_page(USER_PAGE_BITMAP);
-}
 
 // COMPLETAR: devuelve true si se atendió el page fault y puede continuar la
 // ejecución y false si no se pudo atender
