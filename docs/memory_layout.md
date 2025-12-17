@@ -2,13 +2,14 @@
 
 The system uses 4 KB paging.
 
-| Area               | Physical address | Virtual address |
-| ------------------ | ---------------- | --------------- |
-| Kernel space start | 0x1_000          | 0x1_000         |
-| Kernel free pages  | 0x100_000        | 0x100_000       |
-| Kernel space end   | 0x300_000        | 0x300_000       |
-| User free pages    | 0x300_000        | 0x11_000_000    |
-| On demand page     | 0x11_000_000     | 0x11_001_000    |
+| Area                | Physical address | Virtual address |
+| ------------------- | ---------------- | --------------- |
+| Kernel space start  | 0x1_000          | 0x1_000         |
+| Kernel free pages   | 0x100_000        | 0x100_000       |
+| Kernel space end    | 0x300_000        | 0x300_000       |
+| User free pages     | 0x300_000        | 0x300_000       |
+| User free pages end | 0x11_000_000     | 0x11_000_000    |
+| On demand page      | 0x11_000_000     | 0x7_000_000     |
 
 ## Kernel space
 
