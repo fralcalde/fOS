@@ -10,6 +10,7 @@
 #define __MMU_H__
 
 #include "bitmap.h"
+#include "tasks.h"
 #include "types.h"
 
 typedef struct pd_entry_t {
@@ -41,11 +42,15 @@ paddr_t mmu_unmap_page(uint32_t cr3, vaddr_t virt);
 bool page_fault_handler(vaddr_t virt);
 
 // Page frame allocator
-void *mmu_pfalloc(size_t pages);
-void mmu_pffree(vaddr_t virt);
+paddr_t mmu_kpfalloc(size_t pages);
+paddr_t mmu_upfalloc(size_t pages);
+void *mmu_pfalloc(task_id_t task_id, size_t pages);
+void mmu_kpffree(vaddr_t virt);
+void mmu_pffree(task_id_t task_id, vaddr_t virt);
 
 // Malloco / free
 void *mmu_malloco(size_t bytes);
+void *mmu_kmalloc(size_t bytes);
 void mmu_free(vaddr_t virt);
 
 #endif //  __MMU_H__
