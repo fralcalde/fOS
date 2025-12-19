@@ -20,12 +20,6 @@
 static pd_entry_t *kpd = (pd_entry_t *)KERNEL_PAGE_DIR;
 static pt_entry_t *kpt = (pt_entry_t *)KERNEL_PAGE_TABLE_0;
 
-static unused const uint32_t identity_mapping_end = 0x003FFFFF;
-static unused const uint32_t user_memory_pool_end = 0x02FFFFFF;
-
-static unused paddr_t next_free_kernel_page = KERNEL_FREE_PAGES_START;
-static unused paddr_t next_free_user_page = USER_FREE_PAGES_START;
-
 static paddr_t kpage_bitmap = KERNEL_PAGE_BITMAP;
 static paddr_t upage_bitmap = USER_PAGE_BITMAP;
 
