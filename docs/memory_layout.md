@@ -18,8 +18,8 @@ The kernel space memory addresses use identity mapping.
 | Area                     | Start     | End       |
 | ------------------------ | --------- | --------- |
 | -                        | 0x0       | 0x1_000   |
-| bootsector               | 0x1_000   | 0x1_200   |
-| kernel code              | 0x1_200   | 0x18_000  |
+| Bootsector               | 0x1_000   | 0x1_200   |
+| Kernel code              | 0x1_200   | 0x18_000  |
 | Task A                   | 0x18_000  | 0x1a_000  |
 | Task B                   | 0x1a_000  | 0x1c_000  |
 | Task Idle                | 0x1c_000  | 0x1d_000  |
