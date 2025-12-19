@@ -134,7 +134,7 @@ MMU_ENTRY_PADDR(X) devuelve la dirección física de la base de un page frame o
 #define USER_PAGE_BITMAP (0x00029000)
 
 // Direccion virtual para bitmap de tareas
-#define TASK_BITMAP (TASK_DATA_PAGES_START)
+#define TASK_BITMAP_VADDR (TASK_DATA_PAGES_START)
 
 // Direcciones fisicas para páginas libres
 #define KERNEL_FREE_PAGES_START (0x100000)
