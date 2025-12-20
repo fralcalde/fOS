@@ -3,7 +3,7 @@
 TALLER System Programming - Arquitectura y Organizacion de Computadoras - FCEN
 ==============================================================================
 
-  Declaracion de funciones del scheduler
+  Declaracion de funciones de pantalla
 */
 
 #ifndef __SCREEN_H__
@@ -18,13 +18,13 @@ TALLER System Programming - Arquitectura y Organizacion de Computadoras - FCEN
 #include "stdint.h"
 
 /* Estructura de para acceder a memoria de video */
-// Cada posicion de memoria tiene 2 bytes, c es el caracter y a los atributos 
+// Cada posicion de memoria tiene 2 bytes, c es el caracter y a los atributos
 typedef struct ca_s {
   uint8_t c;
   uint8_t a;
 } ca;
 
-void print(const char* text, uint32_t x, uint32_t y, uint16_t attr);
+void print(const char *text, uint32_t x, uint32_t y, uint16_t attr);
 void print_dec(uint32_t numero, uint32_t size, uint32_t x, uint32_t y,
                uint16_t attr);
 void print_hex(uint32_t numero, int32_t size, uint32_t x, uint32_t y,
