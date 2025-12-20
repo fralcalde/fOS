@@ -20,12 +20,6 @@
 static pd_entry_t *kpd = (pd_entry_t *)KERNEL_PAGE_DIR;
 static pt_entry_t *kpt = (pt_entry_t *)KERNEL_PAGE_TABLE_0;
 
-static unused const uint32_t identity_mapping_end = 0x003FFFFF;
-static unused const uint32_t user_memory_pool_end = 0x02FFFFFF;
-
-static unused paddr_t next_free_kernel_page = KERNEL_FREE_PAGES_START;
-static unused paddr_t next_free_user_page = USER_FREE_PAGES_START;
-
 static paddr_t kpage_bitmap = KERNEL_PAGE_BITMAP;
 static paddr_t upage_bitmap = USER_PAGE_BITMAP;
 
@@ -121,7 +115,7 @@ paddr_t mmu_init_kernel_dir(void) {
  * asociada a esta llamada
  */
 paddr_t mmu_init_task_dir(paddr_t phy_start) {
-  pd_entry_t *tpd = (pd_entry_t *)mmu_next_free_kernel_page();
+  pd_entry_t *tpd = (pd_entry_t *)mmu_kpfalloc(1);
 
   // Must clean the page if we want to initialize the paging structures.
   zero_page((paddr_t)tpd);
@@ -133,8 +127,8 @@ paddr_t mmu_init_task_dir(paddr_t phy_start) {
   }
 
   // Mapeo e inicializo el virtual space bitmap
-  paddr_t vspace_bm = mmu_next_free_kernel_page();
-  mmu_map_page((uint32_t)tpd, TASK_BITMAP, vspace_bm, MMU_P | MMU_W);
+  paddr_t vspace_bm = (paddr_t)mmu_kpfalloc(1);
+  mmu_map_page((uint32_t)tpd, TASK_BITMAP_VADDR, vspace_bm, MMU_P | MMU_W);
   mmu_init_task_bitmap((byte *)vspace_bm);
 
   // Código de tarea en phy_start <-> Código en memoria virtual
@@ -145,7 +139,7 @@ paddr_t mmu_init_task_dir(paddr_t phy_start) {
 
   // Stack de la tarea en area de usuario <-> stack en memoria virtual
   // Notar que el stack crece para arriba.
-  paddr_t stack = mmu_next_free_user_page();
+  paddr_t stack = mmu_upfalloc(1);
   mmu_map_page((uint32_t)tpd, TASK_STACK_BASE - PAGE_SIZE, stack,
                MMU_U | MMU_W | MMU_P);
 
@@ -165,7 +159,8 @@ void mmu_init_bitmaps() {
  * de la misma forma.
  */
 void mmu_init_task_bitmap(byte *vspace_bitmap) {
-  size_t task_bitmap_pos = (TASK_BITMAP - USER_FREE_PAGES_START) / PAGE_SIZE;
+  size_t task_bitmap_pos =
+      (TASK_BITMAP_VADDR - USER_FREE_PAGES_START) / PAGE_SIZE;
   size_t code_start_pos =
       (TASK_CODE_VIRTUAL - USER_FREE_PAGES_START) / PAGE_SIZE;
   size_t stack_pos =
@@ -180,36 +175,6 @@ void mmu_init_task_bitmap(byte *vspace_bitmap) {
   bitmap_set(vspace_bitmap, stack_pos);
   bitmap_set(vspace_bitmap, shared_pos);
   bitmap_set(vspace_bitmap, on_demand_pos);
-}
-
-/**
- * mmu_next_free_kernel_page devuelve la dirección física de la próxima página
- * de kernel disponible. Las páginas se obtienen en forma incremental, siendo la
- * primera: next_free_kernel_page
- * @return devuelve la dirección de memoria de comienzo de la próxima página
- * libre de kernel
- */
-paddr_t mmu_next_free_kernel_page(void) {
-  size_t bitpos = bitmap_search((byte *)kpage_bitmap, false, 0, PAGE_SIZE);
-  bitmap_set((byte *)kpage_bitmap, bitpos);
-  paddr_t requested_page = bitpos * PAGE_SIZE + KERNEL_FREE_PAGES_START;
-
-  kassert(requested_page < USER_FREE_PAGES_START,
-          "Ran out of free kernel pages.");
-  return requested_page;
-}
-
-/**
- * mmu_next_free_user_page devuelve la dirección de la próxima página de usuario
- * disponible
- * @return devuelve la dirección de memoria de comienzo de la próxima página
- * libre de usuario
- */
-paddr_t mmu_next_free_user_page(void) {
-  size_t bitpos = bitmap_search((byte *)upage_bitmap, false, 0, PAGE_SIZE);
-  bitmap_set((byte *)upage_bitmap, bitpos);
-  paddr_t requested_page = bitpos * PAGE_SIZE + USER_FREE_PAGES_START;
-  return requested_page;
 }
 
 /**
@@ -235,7 +200,7 @@ void mmu_map_page(uint32_t cr3, vaddr_t virt, paddr_t phy, uint32_t attrs) {
     // Page directory entry NOT PRESENT
     // Debemos definir la page directory entry.
 
-    pde.pt = (mmu_next_free_kernel_page() >> 12);
+    pde.pt = (mmu_kpfalloc(1) >> 12);
     pde.attrs = attrs;
     pd[pd_index] = pde;
 
@@ -337,17 +302,74 @@ bool page_fault_handler(vaddr_t virt) {
   return se_pudo_atender;
 }
 
+/* mmu_kpfalloc Kernel page frame allocator. Selects a sequence of free page
+ * frames from kernel area, and returns the virtual address of the first one.
+ * @param pages. The amount of contiguous pages needed.
+ * @return the physical addresss of the first page.
+ */
+paddr_t mmu_kpfalloc(size_t pages) {
+  // Search for free contiguous pages on kernel space bitmap.
+  size_t bitpos =
+      bitmap_search_seq((byte *)kpage_bitmap, false, pages, PAGE_SIZE);
+
+  // Set the bits for the selected pages
+  for (uint32_t i = 0; i < pages; i++) {
+    bitmap_set((byte *)kpage_bitmap, bitpos + i);
+  }
+
+  return (paddr_t)(bitpos * PAGE_SIZE + KERNEL_FREE_PAGES_START);
+}
+
+/* mmu_upfalloc User page frame allocator. Selects a sequence of free page
+ * frames from user area, and returns the virtual address of the first one.
+ * @param pages. The amount of contiguous pages needed.
+ * @return the physical addresss of the first page.
+ */
+paddr_t mmu_upfalloc(size_t pages) {
+  // Search for free contiguous pages on user space bitmap.
+  size_t bitpos =
+      bitmap_search_seq((byte *)upage_bitmap, false, pages, PAGE_SIZE);
+
+  // Set the bits for the selected pages
+  for (uint32_t i = 0; i < pages; i++) {
+    bitmap_set((byte *)upage_bitmap, bitpos + i);
+  }
+
+  return (paddr_t)(bitpos * PAGE_SIZE + USER_FREE_PAGES_START);
+}
+
+/* mmu_kpffree Kernel page frame free. Frees the page frame given by 'phy' in
+ * the kernel area. Since it is kernel area the address is guaranteed to be
+ * mapped to itself (Kernel area uses identity mapping).
+ * @param paddr_t phy. The page frame to free.
+ */
+void mmu_kpffree(paddr_t phy) {
+  kassert(phy % PAGE_SIZE == 0, "vaddr is not a page frame address.");
+
+  size_t bitpos = (phy - KERNEL_FREE_PAGES_START) / PAGE_SIZE;
+  bitmap_reset((byte *)kpage_bitmap, bitpos);
+}
+
+void mmu_upffree(paddr_t phy) {
+  // We shouldn't be freeing pages this way...
+  // If a user page was allocated it was also probably mapped to a task's
+  // virtual address space.
+  // Somekind design decision is wrong if we tried to use this.
+  kassert(0 == 1, "Why are we trying to free a page with upffree?");
+}
+
 /**
  * mmu_pfalloc Page frame allocator. Selects a sequence of free page frames,
- * maps them, and returns de virtual address of the first one.
+ * maps them, and returns the virtual address of the first one.
+ * @param pages. The amount of contiguous pages needed.
  * @return the virtual address of the first page.
  */
-void *mmu_pfalloc(size_t pages) {
-  size_t cr3 = rcr3();
-  task_block_t *tb = &task_blocks[current_task];
+void *mmu_pfalloc(task_id_t task_id, size_t pages) {
+  task_block_t *tb = &task_blocks[task_id];
+  size_t cr3 = tb->cr3;
   byte *task_bitmap = tb->vspace_bitmap;
 
-  // Search for free contigous pages on virtual space bitmap and set them.
+  // Search for free contigous pages on virtual space bitmap.
   size_t vbitpos =
       bitmap_search_seq((byte *)task_bitmap, false, pages, PAGE_SIZE);
 
@@ -356,7 +378,7 @@ void *mmu_pfalloc(size_t pages) {
     bitmap_set((byte *)task_bitmap, vbitpos + i);
 
     // Search for free page on physical user space bitmap and set it.
-    paddr_t paddr = mmu_next_free_user_page();
+    paddr_t paddr = (paddr_t)mmu_upfalloc(1);
 
     // Compute the virtual address for selected page.
     vaddr_t vaddr = (vbitpos + i) * PAGE_SIZE + TASK_DATA_PAGES_START;
@@ -375,10 +397,10 @@ void *mmu_pfalloc(size_t pages) {
  * Falla si la dirección virtual proporcionada no es multiplo de PAGE_SIZE.
  * @param la dirección virtual de la página a desalojar.
  */
-void mmu_pffree(vaddr_t virt) {
+void mmu_pffree(task_id_t task_id, vaddr_t virt) {
   kassert(virt % PAGE_SIZE == 0, "vaddr is not a page frame address.");
-  size_t cr3 = rcr3();
   task_block_t *tb = &task_blocks[current_task];
+  uint32_t cr3 = tb->cr3;
   byte *task_bitmap = tb->vspace_bitmap;
   uint32_t pd_index = VIRT_PAGE_DIR(virt);
   uint32_t pt_index = VIRT_PAGE_TABLE(virt);
@@ -400,12 +422,18 @@ void mmu_pffree(vaddr_t virt) {
   tb->used_pages -= 1;
 }
 
+// Syscall entries
 void *mmu_malloco(size_t bytes) {
   size_t needed_pages = bytes / PAGE_SIZE + 1;
-  return mmu_pfalloc(needed_pages);
+  return mmu_pfalloc(current_task, needed_pages);
+}
+
+void *mmu_kmalloc(size_t bytes) {
+  size_t needed_pages = bytes / PAGE_SIZE + 1;
+  return (void *)mmu_kpfalloc(needed_pages);
 }
 
 void mmu_free(vaddr_t vaddr) {
-  mmu_pffree(vaddr);
+  mmu_pffree(current_task, vaddr);
   return;
 }

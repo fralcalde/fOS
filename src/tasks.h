@@ -18,21 +18,22 @@
 #include "tss.h"
 #include "types.h"
 
-typedef size_t task_id;
+typedef size_t task_id_t;
 
 typedef struct task_block_t {
-  task_id id;          // task_id.
+  task_id_t id;        // task_id.
   int16_t selector;    // Task gdt selector
+  uint32_t cr3;        // Task page directory address
   task_state_t state;  // Should the scheduler run this task?
-  byte *vspace_bitmap; // Page frame management bitmap.
-  size_t used_pages;   // Amount of used pages.
+  byte *vspace_bitmap; // Page frame management bitmap
+  size_t used_pages;   // Amount of used pages
   char stdin;          // Standard input (keyboard)
 } task_block_t;
 
 static task_block_t *task_blocks = (task_block_t *)TASK_BLOCKS_PAGE;
 
 // The task to send stdin to.
-static unused task_id selected_task = 0;
+static unused task_id_t selected_task = 0;
 
 void tasks_init(void);
 void sycall_topo(task_block_t *);

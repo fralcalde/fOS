@@ -25,6 +25,9 @@ void tasks_screen_draw();
  */
 static size_t create_task(paddr_t addr) {
   size_t gdt_id;
+  size_t task_id;
+  task_block_t *tb = task_blocks;
+
   for (gdt_id = GDT_TSS_START; gdt_id < GDT_COUNT; gdt_id++) {
     if (gdt[gdt_id].p == 0) {
       break;
@@ -32,24 +35,25 @@ static size_t create_task(paddr_t addr) {
   }
   kassert(gdt_id < GDT_COUNT, "No hay entradas disponibles en la GDT");
 
-  task_block_t *tb = task_blocks;
   size_t i = 0;
   while (i < MAX_TASKS && tb->state != TASK_SLOT_FREE) {
     i++;
     tb += 1;
   }
 
-  size_t task_id = i;
-
-  tb->id = task_id;
-  tb->selector = gdt_id << 3;
-  tb->state = TASK_PAUSED;
-  tb->vspace_bitmap = (byte *)TASK_BITMAP;
-  tb->used_pages = 2;
-  tb->stdin = '\0';
+  task_id = i;
 
   tss_tasks[task_id] = tss_create_user_task(addr);
   gdt[gdt_id] = tss_gdt_entry_for_task(&tss_tasks[task_id]);
+
+  // Task block
+  tb->id = task_id;
+  tb->selector = gdt_id << 3;
+  tb->cr3 = tss_tasks[task_id].cr3;
+  tb->state = TASK_PAUSED;
+  tb->vspace_bitmap = (byte *)TASK_BITMAP_VADDR;
+  tb->used_pages = 2;
+  tb->stdin = '\0';
 
   selected_task = task_id;
   return task_id;
