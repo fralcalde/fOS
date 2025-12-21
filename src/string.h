@@ -16,22 +16,16 @@
                      : "memory");                                              \
   } while (0)
 
-void c_memcpy(void *dst, void *src, size_t len);
-uint32_t c_strlen(const char *string);
-void c_strcpy(char *dst, const char *src);
-void c_strcat(char *dst, const char *src);
-void c_strcatc(char *dst, char c);
-void c_strbackspace(char *string);
-void c_strclear(char *string);
-uint32_t c_strspn(char *src, const char *delim);
-
-/* Returns the first token in src string terminated by any character in
- * delim.
- *
- * @param src. Source string.
- * @param delim. Delimiter characters.
- * @return char pointer to a string representing the token.
- */
-char *c_strtok(char *src, const char *delim);
+void *memset(void *s, int c, size_t n);
+void memcpy(void *dst, void *src, size_t len);
+uint32_t strlen(const char *string);
+void strcpy(char *dst, const char *src);
+void strcat(char *dst, const char *src);
+void strcatc(char *dst, char c);
+void strbackspace(char *string);
+void strclear(char *string);
+char *strchr(char *s, char c);
+uint32_t strspn(char *src, const char *delim);
+char *strtok(char *src, const char *delim);
 
 #endif // !__STRING_H
