@@ -13,6 +13,7 @@ extern GDT_DESC
 extern IDT_DESC
 extern idt_init
 extern screen_draw_layout
+extern terminal_init
 extern pic_reset
 extern pic_enable
 extern mmu_init
@@ -108,7 +109,9 @@ modo_protegido:
 		print_text_pm start_pm_msg, start_pm_len, 0x0F, 0x2, 0x0
 
     ; COMPLETAR - Inicializar pantalla
-		call screen_draw_layout
+		; call screen_draw_layout
+
+		call terminal_init
 
 		; Initialize MMU
 		call mmu_init
@@ -140,38 +143,9 @@ modo_protegido:
     out 0x40, al
 
     ; Cargar tarea inicial
-		call tasks_screen_draw
+		;call tasks_screen_draw
 		mov ax, INITIAL_TASK_SEL
 		ltr ax
-
-    ; COMPLETAR - Habilitar interrupciones
-    ; NOTA: Pueden chequear que las interrupciones funcionen forzando a que se
-    ;       dispare alguna excepción (lo más sencillo es usar la instrucción
-    ;       `int3`)
-    ;int3
-		; Interrupciones se activan al cambiar a la primera tarea
-		;sti
-
-    ; Probar Sys_call
-		;int 88
-		;int 98
-
-    ; Probar generar una excepción
-
-    ; Inicializar el directorio de paginas de la tarea de prueba
-		;call test
-
-    ; Cargar directorio de paginas de la tarea
-		;mov cr3, eax
-
-		; Prueba de forzar un page-fault
-		; mov eax, 0x1
-		; mov [0x7000000], eax ; Pruebo escribir en area on-demand
-		; mov eax, 0x2
-		; mov [0x7000004], eax; Pruebo escribir en area on-demand
-    ; Restaurar directorio de paginas del kernel
-		;mov eax, 0x25000
-		;mov cr3, eax
 
     ; Saltar a la primera tarea: Idle
 		jmp IDLE_TASK_SEL:0x0
