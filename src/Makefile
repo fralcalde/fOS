@@ -9,18 +9,22 @@ KERNEL_SRC=kernel.asm
 KERNEL_OBJ=kernel.o
 KERNEL_BIN=kernel.bin
 
-OBJ=$(KERNEL_OBJ) gdt.o screen.o idt.o isr.o pic.o keyboard_input.o mmu.o tss.o sched.o tasks.o bitmap.o terminal.o
+OBJ=$(KERNEL_OBJ) gdt.o screen.o idt.o isr.o pic.o keyboard_input.o mmu.o \
+		tss.o sched.o tasks.o bitmap.o terminal.o string.o stdio.o arith64.o
 
-# Dependencias, generado por el flag -MMD de gcc, util para recompilar cuando actualizamos headers.
+# Dependencias, generado por el flag -MMD de gcc, util para recompilar 
+# cuando actualizamos headers.
 DEP=$(OBJ:%.o=%.d)
 DISK_IMG=diskette.img
 DISK_IMG_BZ=diskette.img.bz2
 
 CFLAGS=-Wall -Wextra -pedantic -std=c99 -Og -ggdb \
-  -m32 -march=i386 -ffreestanding -fno-pie -fno-zero-initialized-in-bss -fno-stack-protector
+  -m32 -march=i386 -ffreestanding -fno-pie -fno-zero-initialized-in-bss \
+	-fno-stack-protector
 
 CFLAGS_EASY=-Wall -Wextra -pedantic -std=c99 -O0 -ggdb \
-  -m32 -march=i386 -ffreestanding -fno-pie -fno-zero-initialized-in-bss -fno-stack-protector
+  -m32 -march=i386 -ffreestanding -fno-pie -fno-zero-initialized-in-bss \
+	-fno-stack-protector
 
 
 TASKSCFLAGS=$(CFLAGS_EASY) -DORGA2__TAREA__
@@ -35,7 +39,8 @@ TASKS=tareas.tsk
 TASKSBINS=$(TASKIDLE) $(TASKASHELL) $(TASKA) $(TASKB)
 
 CODESIZE=$$((0x18000 - 0x1200))
-TASKSSIZE=$$((2 * (0x1000) * 2 + 0x1000 + 0x2000)) # Dos tareas de 2 paginas + 1 pagina idle.
+# Dos tareas de 2 paginas + 1 pagina idle.
+TASKSSIZE=$$((2 * (0x1000) * 2 + 0x1000 + 0x2000))
 KERNELSIZE=$$(($(CODESIZE)+$(TASKSSIZE)))
 
 # Direccion virtual donde empieza el codigo de las tareas.
@@ -47,12 +52,14 @@ NASMFLAGS=-felf32 -g -F DWARF
 OBJCOPY=objcopy
 NM=nm
 LD=ld
-LDTASKFLAGS=-s -static -m elf_i386 --oformat binary -b elf32-i386 -e _start -Ttext $(TASKSTARTADDR)
+LDTASKFLAGS=-s -static -m elf_i386 --oformat binary -b elf32-i386 \
+						-e _start -Ttext $(TASKSTARTADDR)
 LDFLAGS=-static -m elf_i386 -b elf32-i386 -e start -Ttext 0x1200
 
 # QEMU
 PIDFILE = /tmp/qemu.pid
-QEMU_ARGS = -S -drive format=raw,if=floppy,file=$(DISK_IMG) -daemonize -pidfile $(PIDFILE)
+QEMU_ARGS = -S -drive format=raw,if=floppy,file=$(DISK_IMG) \
+						-daemonize -pidfile $(PIDFILE)
 
 QUIET = @
 

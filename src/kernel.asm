@@ -109,7 +109,7 @@ modo_protegido:
 		print_text_pm start_pm_msg, start_pm_len, 0x0F, 0x2, 0x0
 
     ; COMPLETAR - Inicializar pantalla
-		call screen_draw_layout
+		; call screen_draw_layout
 
 		call terminal_init
 
@@ -123,7 +123,7 @@ modo_protegido:
 		call sched_init
 
     ; Inicializar las tareas
-		call tasks_init
+		;call tasks_init
 
     ; COMPLETAR - Inicializar y cargar la IDT
 		call idt_init
@@ -143,7 +143,7 @@ modo_protegido:
     out 0x40, al
 
     ; Cargar tarea inicial
-		call tasks_screen_draw
+		;call tasks_screen_draw
 		mov ax, INITIAL_TASK_SEL
 		ltr ax
 
