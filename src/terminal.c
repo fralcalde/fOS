@@ -1,8 +1,12 @@
 #include "terminal.h"
 #include "defines.h"
+#include "stdio.h"
+#include "string.h"
 #include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
+
+#define NEWLINE '\n'
 
 /* Hardware text mode color constants. */
 enum vga_color {
@@ -30,13 +34,6 @@ static inline uint8_t vga_entry_color(enum vga_color fg, enum vga_color bg) {
 
 static inline uint16_t vga_entry(unsigned char uc, uint8_t color) {
   return (uint16_t)uc | (uint16_t)color << 8;
-}
-
-size_t strlen(const char *str) {
-  size_t len = 0;
-  while (str[len])
-    len++;
-  return len;
 }
 
 #define VGA_WIDTH COLS
@@ -69,11 +66,23 @@ void terminal_putentryat(char c, uint8_t color, size_t x, size_t y) {
 }
 
 void terminal_putchar(char c) {
-  terminal_putentryat(c, terminal_color, terminal_column, terminal_row);
-  if (++terminal_column == VGA_WIDTH) {
+  switch (c) {
+  case NEWLINE:
     terminal_column = 0;
-    if (++terminal_row == VGA_HEIGHT)
-      terminal_row = 0;
+    terminal_row++;
+    break;
+
+  default:
+    terminal_putentryat(c, terminal_color, terminal_column, terminal_row);
+    if (++terminal_column == VGA_WIDTH) {
+      terminal_column = 0;
+      terminal_row++;
+    }
+  }
+
+  if (terminal_row >= VGA_HEIGHT) {
+    terminal_scroll();
+    terminal_row = VGA_HEIGHT - 1;
   }
 }
 
@@ -86,10 +95,35 @@ void terminal_writestring(const char *data) {
   terminal_write(data, strlen(data));
 }
 
+void terminal_scroll() {
+  for (uint32_t line = 1; line < VGA_HEIGHT; line++) {
+    uint16_t *line0 = terminal_buffer + (line - 1) * VGA_WIDTH;
+    uint16_t *line1 = terminal_buffer + line * VGA_WIDTH;
+    memcpy(line0, line1, VGA_WIDTH);
+  }
+
+  memset((terminal_buffer + (VGA_HEIGHT - 1) * VGA_WIDTH), '\0', VGA_WIDTH);
+}
+
+//  _._     _,-'""`-._
+// (,-.`._,'(       |\`-/|
+//     `-.-' \ )-`( , o o)
+//           `-    \`_`"'-
+
+void terminal_draw_cat() {
+  terminal_writestring("\n");
+  terminal_writestring("  _._     _,-'\"\"`-._    \n");
+  terminal_writestring(" (,-.`._,'(       |\\`-/| \n");
+  terminal_writestring("     `-.-' \\ )-`( , o o) \n");
+  terminal_writestring("           `-    \\`_`\"'-\n");
+  terminal_writestring("\n");
+}
+
 void terminal_init(void) {
   /* Initialize terminal interface */
   terminal_initialize();
 
   /* Newline support is left as an exercise. */
-  terminal_writestring("Hello, kernel World!\n");
+  terminal_draw_cat();
+  terminal_writestring("Welcome to fOS.\n");
 }
