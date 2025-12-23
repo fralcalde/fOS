@@ -28,6 +28,7 @@ extern page_fault_handler
 extern tasks_tick
 extern tasks_screen_update
 extern tasks_syscall_draw
+extern kb_process_scancode
 extern tasks_input_process
 extern syscall_topo
 extern syscall_waitchar
@@ -208,7 +209,7 @@ _isr33:
     ; 2. Leemos la tecla desde el teclado y la procesamos
     in al, 0x60
     push eax
-    call tasks_input_process
+    call kb_process_scancode
     add esp, 4
     popad
     iret

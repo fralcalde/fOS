@@ -10,7 +10,7 @@
 #include "colors.h"
 #include "defines.h"
 #include "kassert.h"
-#include "keyboard_input.h"
+#include "keyboard.h"
 #include "sched.h"
 #include "screen.h"
 #include "shared.h"
@@ -166,7 +166,7 @@ void tasks_input_process(uint8_t scancode) {
 
   // Send key press to selected task if it is waiting for it and unpause it.
   if (sel_tb->state == TASK_WAIT_STDIN) {
-    sel_tb->stdin = kbgetc(scancode);
+    // sel_tb->stdin = kbgetc(scancode);
     sel_tb->state = TASK_RUNNABLE;
   }
 }
@@ -176,7 +176,7 @@ void syscall_waitchar() {
   current_tb->state = TASK_WAIT_STDIN;
 }
 
-char syscall_getchar() { return task_blocks[current_task].stdin; }
+char syscall_getchar() { return kb_read_buffer(); }
 
 /**
  * Actualiza las estructuras compartidas a las tareas al ocurrir un tick del

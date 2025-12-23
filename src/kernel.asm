@@ -13,6 +13,7 @@ extern GDT_DESC
 extern IDT_DESC
 extern idt_init
 extern screen_draw_layout
+extern kb_init
 extern terminal_init
 extern pic_reset
 extern pic_enable
@@ -111,6 +112,7 @@ modo_protegido:
     ; COMPLETAR - Inicializar pantalla
 		; call screen_draw_layout
 
+		call kb_init
 		call terminal_init
 
 		; Initialize MMU
@@ -123,7 +125,7 @@ modo_protegido:
 		call sched_init
 
     ; Inicializar las tareas
-		call tasks_init
+		; call tasks_init
 
     ; COMPLETAR - Inicializar y cargar la IDT
 		call idt_init

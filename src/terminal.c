@@ -7,6 +7,7 @@
 #include <stdint.h>
 
 #define NEWLINE '\n'
+#define BACKSPACE '\b'
 
 /* Hardware text mode color constants. */
 enum vga_color {
@@ -70,6 +71,11 @@ void terminal_putchar(char c) {
   case NEWLINE:
     terminal_column = 0;
     terminal_row++;
+    break;
+
+  case BACKSPACE:
+    terminal_column--;
+    terminal_putentryat(' ', terminal_color, terminal_column, terminal_row);
     break;
 
   default:

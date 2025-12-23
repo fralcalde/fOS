@@ -9,7 +9,7 @@ KERNEL_SRC=kernel.asm
 KERNEL_OBJ=kernel.o
 KERNEL_BIN=kernel.bin
 
-OBJ=$(KERNEL_OBJ) gdt.o screen.o idt.o isr.o pic.o keyboard_input.o mmu.o \
+OBJ=$(KERNEL_OBJ) gdt.o screen.o idt.o isr.o pic.o keyboard.o mmu.o \
 		tss.o sched.o tasks.o bitmap.o terminal.o string.o stdio.o arith64.o
 
 # Dependencias, generado por el flag -MMD de gcc, util para recompilar 
