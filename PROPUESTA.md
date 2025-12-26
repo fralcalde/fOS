@@ -7,12 +7,16 @@ AyOC.
 Los temas que encontré interesantes fueron:
 
 - Capacidad de finalización de tareas y de-scheduling.
-- Una interfaz estilo malloc/free para que las tareas puedan pedir recursos
-de memoria.
+- Una syscall única de entrada para todos los pedidos al kernel. Como la
+interrupción 0x80 en linux.
+- Una interfaz para que las tareas puedan pedir recursos de memoria (mmap /
+munmap).
 - Un "task block" a la Linux que registre detalles importantes de las tareas
 como memoria utilizada.
-- Habilidad de seleccionar una tarea y enviar input de usuario via teclado.
+- Habilidad de seleccionar una tarea para visualizar en pantalla y enviar input
+de usuario via teclado.
 - Un shell que pueda disparar tareas a demanda de usuario.
+- Spinlocks
 
 ### Otras mejoras y cambios
 
@@ -27,13 +31,19 @@ data.
 - Cambio de layout de memoria. Movida la página on-demand. Agregada una sección
 de código para la tarea `ASHELL` en kernel. Agregadas páginas reservadas para
 bitmaps de pfalloc.
-- Algunos keyboard mappings agregados.
+- Completa reimplementación del driver de teclado.
+- Completa reimplementación del driver de terminal con soporte de bajada de
+línea y scrolling.
+- Formatted printing con printf (No lo implemento yo pero lo agrego al kernel).
 
 ## Referencias
 
 - [Page frame allocator > bitmap](https://wiki.osdev.org/Page_Frame_Allocation#Bitmap).
 - [Real malloc used in linux](http://www.malloc.de/en/) para ver el verdadero desafío.
 - [Write a shell in C](https://brennan.io/2015/01/16/write-a-shell-in-c/)
+- [Keyboard driver de referencia](https://github.com/dreamportdev/Osdev-Notes/blob/master/02_Architecture/11_Keyboard_Driver_Implementation.md)
+- [Formatted printing](https://wiki.osdev.org/User:A22347/Printf)
+- [Terminal support in text-mode](https://wiki.osdev.org/Bare_Bones#Writing_a_kernel_in_C)
 
 ## Repositorio
 
