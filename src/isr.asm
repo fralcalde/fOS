@@ -38,6 +38,9 @@ extern syscall_getchar
 extern mmu_malloco
 extern mmu_free
 
+;; Syscall handler
+extern syscall_handler
+
 ;; Definición de MACROS
 ;; -------------------------------------------------------------------------- ;;
 
@@ -301,6 +304,22 @@ global _isr98
 _isr98:
   mov eax, 0x62
   iret
+
+; Entry for all syscalls
+global _isr128
+_isr128:
+	pushad
+	push edi
+	push esi
+	push edx
+	push ecx
+	push ebx
+	push eax
+	call syscall_handler
+	add esp, 4 * 6 ; Unstack all the syscall_handler arguments
+	mov [esp + offset_EAX], eax ; overwrite eax in stack
+	popad
+	iret
 
 ;; Funciones Auxiliares
 ;; -------------------------------------------------------------------------- ;;

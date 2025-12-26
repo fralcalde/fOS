@@ -249,6 +249,7 @@ char kb_read_buffer() {
 void kb_process_scancode(uint8_t scancode) {
   kb_event_t event;
   kscancode code = set1_mapping[scancode];
+
   kb_process_modifiers(code);
 
   event.scancode = code;

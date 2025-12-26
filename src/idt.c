@@ -92,6 +92,8 @@ void idt_init() {
   IDT_ENTRY3(92);
   IDT_ENTRY3(93);
   IDT_ENTRY3(98);
+
+  IDT_ENTRY3(128);
 }
 
 const char *code2exception[] = {"Divide Error #DE [0]",

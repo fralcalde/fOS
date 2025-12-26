@@ -125,7 +125,7 @@ modo_protegido:
 		call sched_init
 
     ; Inicializar las tareas
-		; call tasks_init
+		call tasks_init
 
     ; COMPLETAR - Inicializar y cargar la IDT
 		call idt_init

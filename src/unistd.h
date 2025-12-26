@@ -1,4 +1,8 @@
+#ifndef __UNISTD_H
+#define __UNISTD_H
 // fOS syscalls
+
+#include "errno.h"
 
 #define __NR_reboot 0
 #define __NR_mmap 1
@@ -6,9 +10,9 @@
 
 extern int errno;
 
-#define __syscall_return(type, value)                                          \
+#define __syscall_return(ret_t, value)                                         \
   if (value >= 0) {                                                            \
-    return (type)value;                                                        \
+    return (ret_t)value;                                                       \
   }                                                                            \
   errno = -value;                                                              \
   return -1;
@@ -37,27 +41,65 @@ extern int errno;
 //
 // - https://github.com/torvalds/linux/blob/v2.6.12/include/asm-i386/unistd.h
 // - https://gcc.gnu.org/onlinedocs/gcc/Simple-Constraints.html
-#define _syscall0(type, name)                                                  \
-  type name(void) {                                                            \
+#define _syscall0(ret_t, name)                                                 \
+  ret_t name(void) {                                                           \
     long __res;                                                                \
     __asm__ volatile("int $0x80" : "=a"(__res) : "0"(__NR_##name));            \
-    __syscall_return(type, __res);                                             \
+    __syscall_return(ret_t, __res);                                            \
   }
 
-#define _syscall1(type, name, atype, a)                                        \
-  type name(atype a) {                                                         \
+#define _syscall1(ret_t, name, arg1_t, arg1)                                   \
+  ret_t name(arg1_t arg1) {                                                    \
     long __res;                                                                \
     __asm__ volatile("int $0x80"                                               \
                      : "=a"(__res)                                             \
-                     : "0"(__NR_##name), "b"((atype)(a)));                     \
-    __syscall_return(type, __res);                                             \
+                     : "0"(__NR_##name), "b"((arg1_t)(arg1)));                 \
+    __syscall_return(ret_t, __res);                                            \
   }
 
-#define _syscall2(type, name, atype, a, btype, b)                              \
-  type name(atype a, btype b) {                                                \
+#define _syscall2(ret_t, name, arg1_t, arg1, arg2_t, arg2)                     \
+  ret_t name(arg1_t a, arg2_t b) {                                             \
     long __res;                                                                \
     __asm__ volatile("int $0x80"                                               \
                      : "=a"(__res)                                             \
-                     : "0"(__NR_##name), "b"((atype)(a)), "c"((btype)));       \
-    __syscall_return(type, __res);                                             \
+                     : "0"(__NR_##name), "b"((arg1_t)(arg1)),                  \
+                       "c"((arg2_t)(arg2)));                                   \
+    __syscall_return(ret_t, __res);                                            \
   }
+
+#define _syscall3(ret_t, name, arg1_t, arg1, arg2_t, arg2, arg3_t, arg3)       \
+  ret_t name(arg1_t arg1, arg2_t arg2, arg3_t arg3) {                          \
+    long __res;                                                                \
+    __asm__ volatile("int $0x80"                                               \
+                     : "=a"(__res)                                             \
+                     : "0"(__NR_##name), "b"((arg1_t)(arg1)),                  \
+                       "c"((arg2_t)(arg2)), "d"((arg3_t)(arg3)));              \
+    __syscall_return(ret_t, __res);                                            \
+  }
+
+#define _syscall4(ret_t, name, arg1_t, arg1, arg2_t, arg2, arg3_t, arg3,       \
+                  arg4_t, arg4)                                                \
+  ret_t name(arg1_t arg1, arg2_t arg2, arg3_t arg3, arg4_t arg4) {             \
+    long __res;                                                                \
+    __asm__ volatile("int $0x80"                                               \
+                     : "=a"(__res)                                             \
+                     : "0"(__NR_##name), "b"((arg1_t)(arg1)),                  \
+                       "c"((arg2_t)(arg2)), "d"((arg3_t)(arg3)),               \
+                       "S"((arg4_t)(arg4)));                                   \
+    __syscall_return(ret_t, __res);                                            \
+  }
+
+#define _syscall5(ret_t, name, arg1_t, arg1, arg2_t, arg2, arg3_t, arg3,       \
+                  arg4_t, arg4, arg5_t, arg5)                                  \
+  ret_t name(arg1_t arg1, arg2_t arg2, arg3_t arg3, arg4_t arg4,               \
+             arg5_t arg5) {                                                    \
+    long __res;                                                                \
+    __asm__ volatile("int $0x80"                                               \
+                     : "=a"(__res)                                             \
+                     : "0"(__NR_##name), "b"((arg1_t)(arg1)),                  \
+                       "c"((arg2_t)(arg2)), "d"((arg3_t)(arg3)),               \
+                       "S"((arg4_t)(arg4)), "D"((arg5_t)(arg5)));              \
+    __syscall_return(ret_t, __res);                                            \
+  }
+
+#endif // !__UNISTD_H

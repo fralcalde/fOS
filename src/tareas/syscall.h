@@ -8,8 +8,14 @@
 #ifndef __SYSCALL_H__
 #define __SYSCALL_H__
 
+#include "../errno.h"
+#include "../kassert.h"
+#include "../mmu_defs.h"
 #include "../screen.h"
 #include "../task_defines.h"
+#include "../unistd.h" // syscall macros
+
+extern int errno;
 
 typedef struct task_block_t {
   uint32_t id;         // task_id.
@@ -71,5 +77,8 @@ LS_INLINE char getchar(void) {
                    : "memory", "cc");
   return dst;
 }
+
+LS_INLINE _syscall5(long, mmap, size_t, length, int, prot, int, flags, int, fd,
+                    size_t, offset);
 
 #endif //  __SYSCALL_H__

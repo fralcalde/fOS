@@ -10,6 +10,7 @@
 #define __MMU_H__
 
 #include "bitmap.h"
+#include "mmu_defs.h"
 #include "tasks.h"
 #include "types.h"
 
