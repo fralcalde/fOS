@@ -78,7 +78,10 @@ LS_INLINE char getchar(void) {
   return dst;
 }
 
-LS_INLINE _syscall5(long, mmap, size_t, length, int, prot, int, flags, int, fd,
-                    size_t, offset);
+// Interrupt 0x80 syscalls:
+LS_INLINE _syscall6(long, mmap, void *, addr, size_t, length, int, prot, int,
+                    flags, int, fd, size_t, offset);
+
+LS_INLINE _syscall2(long, munmap, void *, addr, size_t, length);
 
 #endif //  __SYSCALL_H__

@@ -58,7 +58,7 @@ extern int errno;
   }
 
 #define _syscall2(ret_t, name, arg1_t, arg1, arg2_t, arg2)                     \
-  ret_t name(arg1_t a, arg2_t b) {                                             \
+  ret_t name(arg1_t arg1, arg2_t arg2) {                                       \
     long __res;                                                                \
     __asm__ volatile("int $0x80"                                               \
                      : "=a"(__res)                                             \
@@ -99,6 +99,30 @@ extern int errno;
                      : "0"(__NR_##name), "b"((arg1_t)(arg1)),                  \
                        "c"((arg2_t)(arg2)), "d"((arg3_t)(arg3)),               \
                        "S"((arg4_t)(arg4)), "D"((arg5_t)(arg5)));              \
+    __syscall_return(ret_t, __res);                                            \
+  }
+
+// Wow! This is smart.
+// Since we don't have enough registers to handle 6 parameters, we borrow ebp
+// for a while. Thanks Linux and Linus.
+// It is done with some assembly instructions since gcc doesn't provide
+// constraints for the ebp register.
+// Reference: Linux v2.6.12/include/asm-i386/unistd.h:378
+#define _syscall6(ret_t, name, arg1_t, arg1, arg2_t, arg2, arg3_t, arg3,       \
+                  arg4_t, arg4, arg5_t, arg5, arg6_t, arg6)                    \
+  ret_t name(arg1_t arg1, arg2_t arg2, arg3_t arg3, arg4_t arg4, arg5_t arg5,  \
+             arg6_t arg6) {                                                    \
+    long __res;                                                                \
+    __asm__ volatile("push %%ebp; \n"                                          \
+                     "movl %%eax, %%ebp; \n"                                   \
+                     "movl %1, %%eax; \n"                                      \
+                     "int $0x80; \n"                                           \
+                     "pop %%ebp"                                               \
+                     : "=a"(__res)                                             \
+                     : "i"(__NR_##name), "b"((arg1_t)(arg1)),                  \
+                       "c"((arg2_t)(arg2)), "d"((arg3_t)(arg3)),               \
+                       "S"((arg4_t)(arg4)), "D"((arg5_t)(arg5)),               \
+                       "0"((arg6_t)(arg6)));                                   \
     __syscall_return(ret_t, __res);                                            \
   }
 

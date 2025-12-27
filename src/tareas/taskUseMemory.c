@@ -23,10 +23,13 @@
 
 void task(void) {
   screen *pantalla = (screen *)mmap(
-      TASK_VIEWPORT_WIDTH * TASK_VIEWPORT_HEIGHT * sizeof(screen), 1, 2, 3, 4);
-  char *s = (char *)mmap(4 * sizeof(char), 1, 2, 3, 4);
+      0, TASK_VIEWPORT_WIDTH * TASK_VIEWPORT_HEIGHT * sizeof(screen),
+      PROT_READ | PROT_WRITE, MAP_ANONYMOUS, 0, 0);
+  char *s = (char *)mmap(0, 4 * sizeof(char), PROT_READ | PROT_WRITE,
+                         MAP_ANONYMOUS, 0, 0);
   task_print(pantalla, "Hola, algo de texto en una página.", 1, 1,
              C_FG_WHITE | C_BG_BLACK);
+  munmap(s, 1);
 
   while (true) {
     syscall_draw(pantalla);

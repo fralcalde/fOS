@@ -309,6 +309,7 @@ _isr98:
 global _isr128
 _isr128:
 	pushad
+	push ebp
 	push edi
 	push esi
 	push edx
@@ -316,7 +317,7 @@ _isr128:
 	push ebx
 	push eax
 	call syscall_handler
-	add esp, 4 * 6 ; Unstack all the syscall_handler arguments
+	add esp, 4 * 7 ; Unstack all the syscall_handler arguments
 	mov [esp + offset_EAX], eax ; overwrite eax in stack
 	popad
 	iret
