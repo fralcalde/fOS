@@ -5,12 +5,12 @@
 */
 
 #include "tasks.h"
-
 #include "bitmap.h"
 #include "colors.h"
 #include "defines.h"
 #include "kassert.h"
 #include "keyboard.h"
+#include "mmu.h"
 #include "sched.h"
 #include "screen.h"
 #include "shared.h"
@@ -23,7 +23,7 @@ void tasks_screen_draw();
 /**
  * Crea una tarea en base a su tipo e indice número de tarea en la GDT
  */
-static size_t create_task(paddr_t addr) {
+size_t create_task(paddr_t addr) {
   size_t gdt_id;
   size_t task_id;
   task_block_t *tb = task_blocks;
@@ -57,6 +57,37 @@ static size_t create_task(paddr_t addr) {
 
   selected_task = task_id;
   return task_id;
+}
+
+size_t end_task(task_id_t task_id) {
+  size_t gdt_id;
+  task_block_t *tb = &task_blocks[task_id];
+
+  // Free all used memory
+  // mmu_free_all(tb->vspace_bitmap);
+  byte *bmp = tb->vspace_bitmap;
+  // The first page is the vspace bitmap... So we start at the second page:
+  size_t start = 1;
+  size_t vbitpos = bitmap_search(bmp, true, start, PAGE_SIZE);
+  while (vbitpos != BITMAP_BIT_NOT_FOUND) {
+    vaddr_t virt = vbitpos * PAGE_SIZE + TASK_DATA_PAGES_START;
+    mmu_pffree(current_task, virt);
+    vbitpos = bitmap_search(bmp, true, vbitpos, PAGE_SIZE);
+  }
+
+  // We still need to free the page used for the vspace bitmap:
+  mmu_pffree(current_task, (vaddr_t)tb->vspace_bitmap);
+  // --- Freed all used memory
+
+  // Unset this task's gdt entry 'Present' bit.
+  gdt_id = tb->selector >> 3;
+  gdt[gdt_id].p = 0;
+
+  // Unschedule task
+  tb->state = TASK_SLOT_FREE;
+
+  // wait a sec..
+  return 0;
 }
 
 /**

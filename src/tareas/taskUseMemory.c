@@ -30,8 +30,4 @@ void task(void) {
   task_print(pantalla, "Hola, algo de texto en una página.", 1, 1,
              C_FG_WHITE | C_BG_BLACK);
   munmap(s, 1);
-
-  while (true) {
-    syscall_draw(pantalla);
-  }
 }

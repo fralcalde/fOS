@@ -24,7 +24,9 @@ long syscall_handler(long sysc_nr, long arg1, long arg2, long arg3, long arg4,
             "mmap: Only READ WRITE is supported.");
     kassert(arg4 == MAP_ANONYMOUS, "mmap: Only anonymous pages.");
     kassert(arg5 == 0, "mmap: Only fd == 0 is supported.");
-    __res = (long)mmu_pfalloc(current_task, (size_t)arg2);
+    size_t bytes = arg2;
+    size_t needed_pages = bytes / PAGE_SIZE + 1;
+    __res = (long)mmu_pfalloc(current_task, needed_pages);
     break;
 
     // syscall mumap
