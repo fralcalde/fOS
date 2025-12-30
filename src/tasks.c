@@ -66,7 +66,9 @@ size_t end_task(task_id_t task_id) {
   // Free all used memory
   // mmu_free_all(tb->vspace_bitmap);
   byte *bmp = tb->vspace_bitmap;
-  // The first page is the vspace bitmap... So we start at the second page:
+  // The first page is the vspace bitmap, if we unmap it, then we can't read
+  // from it anymore...
+  // So we start at the second page:
   size_t start = 1;
   size_t vbitpos = bitmap_search(bmp, true, start, PAGE_SIZE);
   while (vbitpos != BITMAP_BIT_NOT_FOUND) {
@@ -101,12 +103,12 @@ void tasks_init(void) {
   // Creamos las tareas
   task_id = create_task(TASK_A_CODE_START);
   sched_enable_task(task_id);
-  task_id = create_task(TASK_A_CODE_START);
-  sched_enable_task(task_id);
-  task_id = create_task(TASK_B_CODE_START);
-  sched_enable_task(task_id);
-  task_id = create_task(TASK_ASH_CODE_START);
-  sched_enable_task(task_id);
+  // task_id = create_task(TASK_A_CODE_START);
+  // sched_enable_task(task_id);
+  // task_id = create_task(TASK_B_CODE_START);
+  // sched_enable_task(task_id);
+  // task_id = create_task(TASK_ASH_CODE_START);
+  // sched_enable_task(task_id);
 }
 
 // Asume table has enough space.
