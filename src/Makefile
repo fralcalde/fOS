@@ -5,7 +5,7 @@
 
 MCOPY=mcopy
 
-KERNEL_SRC=kernel.asm
+KERNEL_SRC=ayoc_kernel.asm
 KERNEL_OBJ=kernel.o
 KERNEL_BIN=kernel.bin
 

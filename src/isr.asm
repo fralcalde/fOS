@@ -5,7 +5,7 @@
 ;
 ; Definicion de rutinas de atencion de interrupciones
 
-%include "print.mac"
+%include "src/print.mac"
 %define CS_RING_0_SEL    (1 << 3)
 
 %define SHARED_TICK_COUNT 0x1D000

@@ -11,6 +11,7 @@
 
 #include "stdint.h"
 
+void set_up_pit(uint16_t freq);
 void pic_reset(void);
 void pic_enable();
 void pic_disable();

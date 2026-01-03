@@ -19,6 +19,7 @@
 
 #define ASM_FILE        1
 #include "multiboot2.h"
+#include "../../defines.h"
 
 /*  C symbol format. HAVE_ASM_USCORE is defined by configure. */
 #ifdef HAVE_ASM_USCORE
@@ -105,8 +106,25 @@ multiboot_entry:
         /*  Push the magic value. */
         pushl   %eax
 
-        /*  Now enter the C main function... */
-        call    EXT_C(cmain)
+				call EXT_C(print_multiboot2)
+				call EXT_C(load_gdt)
+
+				ljmp $CS_RING_0_SEL,$modo_protegido
+
+.align 32
+modo_protegido:
+		movl $DS_RING_0_SEL, %eax
+		movl %eax, %ds
+		movl %eax, %es
+		movl %eax, %gs
+		movl %eax, %fs
+		movl %eax, %ss
+
+		movl $STACK_START, %esp
+		movl $STACK_START, %ebp
+
+		call EXT_C(cmain)
+
 
         /*  Halt. */
         pushl   $halt_message

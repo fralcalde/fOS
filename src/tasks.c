@@ -111,6 +111,17 @@ void tasks_init(void) {
   // sched_enable_task(task_id);
 }
 
+// Load into task register the initial task
+void load_initial_task() {
+  __asm__ volatile("mov %0, %%ax\n"
+                   "ltr %%ax"
+                   :
+                   : "i"(INITIAL_TASK_SEL)
+                   : "memory", "cc");
+  // mov ax, INITIAL_TASK_SEL
+  // ltr ax
+}
+
 // Asume table has enough space.
 void syscall_topo(task_block_t *table) {
   task_block_t *tb = task_blocks;

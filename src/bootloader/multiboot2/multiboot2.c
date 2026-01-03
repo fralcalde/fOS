@@ -1,5 +1,9 @@
-/*  kernel.c - the C part of the kernel */
-/*  Copyright (C) 1999, 2010  Free Software Foundation, Inc.
+/* This file is modified from the "kernel.c" example in the multiboot2
+ * specification webpage. Reference:
+ *  https://www.gnu.org/software/grub/manual/multiboot2/multiboot.html
+ *
+ * LICENSE:
+ *  Copyright (C) 1999, 2010  Free Software Foundation, Inc.
  *
  * This program is free software: you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
@@ -14,7 +18,6 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <http://www.gnu.org/licenses/>.
  */
-
 #include "multiboot2.h"
 
 /*  Macros. */
@@ -26,7 +29,6 @@
 #define LINES 25
 /*  The attribute of an character. */
 #define ATTRIBUTE 7
-/*  The video memory address. */
 #define VIDEO 0xB8000
 
 /*  Variables. */
@@ -37,16 +39,15 @@ static int ypos;
 /*  Point to the video memory. */
 static volatile unsigned char *video;
 
-/*  Forward declarations. */
-void cmain(unsigned long magic, unsigned long addr);
+void print_multiboot2(unsigned long magic, unsigned long addr);
 static void cls(void);
 static void itoa(char *buf, int base, int d);
 static void putchar(int c);
-void printf(const char *format, ...);
+void rm_printf(const char *format, ...);
 
 /*  Check if MAGIC is valid and print the Multiboot information structure
    pointed by ADDR. */
-void cmain(unsigned long magic, unsigned long addr) {
+void print_multiboot2(unsigned long magic, unsigned long addr) {
   struct multiboot_tag *tag;
   unsigned size;
 
@@ -55,63 +56,64 @@ void cmain(unsigned long magic, unsigned long addr) {
 
   /*  Am I booted by a Multiboot-compliant boot loader? */
   if (magic != MULTIBOOT2_BOOTLOADER_MAGIC) {
-    printf("Invalid magic number: 0x%x\n", (unsigned)magic);
+    rm_printf("Invalid magic number: 0x%x\n", (unsigned)magic);
     return;
   }
 
   if (addr & 7) {
-    printf("Unaligned mbi: 0x%x\n", addr);
+    rm_printf("Unaligned mbi: 0x%x\n", addr);
     return;
   }
 
   size = *(unsigned *)addr;
-  printf("Announced mbi size 0x%x\n", size);
+  rm_printf("Announced mbi size 0x%x\n", size);
   for (tag = (struct multiboot_tag *)(addr + 8);
        tag->type != MULTIBOOT_TAG_TYPE_END;
        tag = (struct multiboot_tag *)((multiboot_uint8_t *)tag +
                                       ((tag->size + 7) & ~7))) {
-    printf("Tag 0x%x, Size 0x%x\n", tag->type, tag->size);
+    rm_printf("Tag 0x%x, Size 0x%x\n", tag->type, tag->size);
     switch (tag->type) {
     case MULTIBOOT_TAG_TYPE_CMDLINE:
-      printf("Command line = %s\n",
-             ((struct multiboot_tag_string *)tag)->string);
+      rm_printf("Command line = %s\n",
+                ((struct multiboot_tag_string *)tag)->string);
       break;
     case MULTIBOOT_TAG_TYPE_BOOT_LOADER_NAME:
-      printf("Boot loader name = %s\n",
-             ((struct multiboot_tag_string *)tag)->string);
+      rm_printf("Boot loader name = %s\n",
+                ((struct multiboot_tag_string *)tag)->string);
       break;
     case MULTIBOOT_TAG_TYPE_MODULE:
-      printf("Module at 0x%x-0x%x. Command line %s\n",
-             ((struct multiboot_tag_module *)tag)->mod_start,
-             ((struct multiboot_tag_module *)tag)->mod_end,
-             ((struct multiboot_tag_module *)tag)->cmdline);
+      rm_printf("Module at 0x%x-0x%x. Command line %s\n",
+                ((struct multiboot_tag_module *)tag)->mod_start,
+                ((struct multiboot_tag_module *)tag)->mod_end,
+                ((struct multiboot_tag_module *)tag)->cmdline);
       break;
     case MULTIBOOT_TAG_TYPE_BASIC_MEMINFO:
-      printf("mem_lower = %uKB, mem_upper = %uKB\n",
-             ((struct multiboot_tag_basic_meminfo *)tag)->mem_lower,
-             ((struct multiboot_tag_basic_meminfo *)tag)->mem_upper);
+      rm_printf("mem_lower = %uKB, mem_upper = %uKB\n",
+                ((struct multiboot_tag_basic_meminfo *)tag)->mem_lower,
+                ((struct multiboot_tag_basic_meminfo *)tag)->mem_upper);
       break;
     case MULTIBOOT_TAG_TYPE_BOOTDEV:
-      printf("Boot device 0x%x,%u,%u\n",
-             ((struct multiboot_tag_bootdev *)tag)->biosdev,
-             ((struct multiboot_tag_bootdev *)tag)->slice,
-             ((struct multiboot_tag_bootdev *)tag)->part);
+      rm_printf("Boot device 0x%x,%u,%u\n",
+                ((struct multiboot_tag_bootdev *)tag)->biosdev,
+                ((struct multiboot_tag_bootdev *)tag)->slice,
+                ((struct multiboot_tag_bootdev *)tag)->part);
       break;
     case MULTIBOOT_TAG_TYPE_MMAP: {
       multiboot_memory_map_t *mmap;
 
-      printf("mmap\n");
+      rm_printf("mmap\n");
 
       for (mmap = ((struct multiboot_tag_mmap *)tag)->entries;
            (multiboot_uint8_t *)mmap < (multiboot_uint8_t *)tag + tag->size;
            mmap = (multiboot_memory_map_t *)((unsigned long)mmap +
                                              ((struct multiboot_tag_mmap *)tag)
                                                  ->entry_size))
-        printf(" base_addr = 0x%x%x,"
-               " length = 0x%x%x, type = 0x%x\n",
-               (unsigned)(mmap->addr >> 32),
-               (unsigned)(mmap->addr & 0xffffffff), (unsigned)(mmap->len >> 32),
-               (unsigned)(mmap->len & 0xffffffff), (unsigned)mmap->type);
+        rm_printf(" base_addr = 0x%x%x,"
+                  " length = 0x%x%x, type = 0x%x\n",
+                  (unsigned)(mmap->addr >> 32),
+                  (unsigned)(mmap->addr & 0xffffffff),
+                  (unsigned)(mmap->len >> 32),
+                  (unsigned)(mmap->len & 0xffffffff), (unsigned)mmap->type);
     } break;
     case MULTIBOOT_TAG_TYPE_FRAMEBUFFER: {
       multiboot_uint32_t color;
@@ -189,7 +191,7 @@ void cmain(unsigned long magic, unsigned long addr) {
   }
   tag = (struct multiboot_tag *)((multiboot_uint8_t *)tag +
                                  ((tag->size + 7) & ~7));
-  printf("Total mbi size 0x%x\n", (unsigned)tag - addr);
+  rm_printf("Total mbi size 0x%x\n", (unsigned)tag - addr);
 }
 
 /*  Clear the screen and initialize VIDEO, XPOS and YPOS. */
@@ -265,7 +267,7 @@ static void putchar(int c) {
 
 /*  Format a string and print it on the screen, just like the libc
    function printf. */
-void printf(const char *format, ...) {
+void rm_printf(const char *format, ...) {
   char **arg = (char **)&format;
   int c;
   char buf[20];

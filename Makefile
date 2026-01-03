@@ -6,9 +6,11 @@
 #
 # Also maybe use a crosscompiler?
 
-BOOT_OBJ=src/bootloader/multiboot2/boot.o src/bootloader/multiboot2/kernel.o
-
-OBJ=
+BOOT_OBJ=src/bootloader/multiboot2/boot.o src/bootloader/multiboot2/multiboot2.o
+SRC_OBJ=kernel.o gdt.o screen.o idt.o isr.o pic.o keyboard.o mmu.o tss.o \
+				sched.o tasks.o bitmap.o terminal.o string.o stdio.o arith64.o \
+				spinlock.o errno.o syscalls.o
+OBJ=$(SRC_OBJ:%=src/%)
 
 TARGET=fOS.elf
 TARGET_BIN=fOS.bin
@@ -21,7 +23,7 @@ CFLAGS=-Wall -Wextra -pedantic -std=c99 -Og -ggdb \
 	-fno-stack-protector
 CC=$(CROSSCOMP)/i386-unknown-elf-cc
 
-NASM=$(CROSSCOMP)/i386-unknown-elf-nasm
+NASM=nasm
 NASMFLAGS=-felf32 -g -F DWARF
 
 OBJCOPY=objcopy
@@ -49,8 +51,11 @@ tasks:
 %.o: %.c
 	$(CC) $(CFLAGS) -c $< -o $@
 
+%.o: %.asm
+	$(NASM) $(NASMFLAGS) $< -o $@
+
 fOS.elf: $(BOOT_OBJ) $(OBJ)
-	$(LD) $(LDFLAGS) -o $(TARGET_DIR)/$(TARGET)
+	$(LD) $(LDFLAGS) $(BOOT_OBJ) $(OBJ) -o $(TARGET_DIR)/$(TARGET)
 
 fOS.bin: fOS.elf
 	mkdir -p $(TARGET_DIR)/isodir/boot/grub

@@ -9,6 +9,18 @@ TALLER System Programming - Arquitectura y Organizacion de Computadoras - FCEN
 #ifndef __DEFINES_H__
 #define __DEFINES_H__
 
+#define GDT_IDX_CODE_0 1
+#define GDT_IDX_DATA_0 3
+#define GDT_IDX_INITIAL_TASK 11
+#define INITIAL_TASK_SEL (GDT_IDX_INITIAL_TASK << 3)
+#define GDT_IDX_IDLE_TASK 12
+#define IDLE_TASK_SEL (GDT_IDX_IDLE_TASK << 3)
+
+#define CS_RING_0_SEL (GDT_IDX_CODE_0 << 3)
+#define DS_RING_0_SEL (GDT_IDX_DATA_0 << 3)
+
+#define STACK_START 0x25000
+
 /* Misc */
 /* -------------------------------------------------------------------------- */
 // Y Filas
