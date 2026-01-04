@@ -49,10 +49,10 @@ void cmain() {
   load_initial_task();
 
   // Jump to idle task
-  // __asm__ volatile("ljmp %0,%1"
-  //                  :
-  //                  : "i"(IDLE_TASK_SEL), "i"(0x0)
-  //                  : "memory", "cc");
+  __asm__ volatile("ljmp %0,%1"
+                   :
+                   : "i"(IDLE_TASK_SEL), "i"(0x0)
+                   : "memory", "cc");
 
   while (true) {
   }

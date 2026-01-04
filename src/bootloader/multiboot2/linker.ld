@@ -7,9 +7,10 @@ SECTIONS {
     src/bootloader/multiboot2/boot.o( .text )
   }
 
+
   .text : ALIGN(CONSTANT(MAXPAGESIZE)) {
 		_TEXT_START_ = .;
-			*(.text)
+		EXCLUDE_FILE(src/idle.o src/tareas/shell/ash.o) *(.text)
 		_TEXT_END_ = .;
 		}
 
@@ -28,6 +29,12 @@ SECTIONS {
 	.rodata : ALIGN(CONSTANT(MAXPAGESIZE)) {
 		*(.rodata*)
 	}
+
+	.text : ALIGN(CONSTANT(MAXPAGESIZE)) {
+		task_idle_code_start = .;
+		*idle.o( .text )
+	}
+
 }
 
 OUTPUT_FORMAT(elf32-i386)

@@ -124,11 +124,6 @@ modo_protegido:
 		movl $STACK_START, %ebp
 
 		call EXT_C(cmain)
-
-
-        /*  Halt. */
-        pushl   $halt_message
-        call    EXT_C(printf)
         
 loop:   hlt
         jmp     loop

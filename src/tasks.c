@@ -98,11 +98,11 @@ size_t end_task(task_id_t task_id) {
 void tasks_init(void) {
   size_t task_id;
   // Dibujamos la interfaz principal
-  tasks_screen_draw();
+  // tasks_screen_draw();
 
   // Creamos las tareas
-  task_id = create_task(TASK_A_CODE_START);
-  sched_enable_task(task_id);
+  // task_id = create_task(task_ash_code_start);
+  // sched_enable_task(task_id);
   // task_id = create_task(TASK_A_CODE_START);
   // sched_enable_task(task_id);
   // task_id = create_task(TASK_B_CODE_START);
