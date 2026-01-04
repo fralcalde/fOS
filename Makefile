@@ -47,8 +47,9 @@ QUIET = @
 all:  clean tasks image
 
 tasks:
-	echo 'Tasks - Nothing for now...'
+	echo 'Tasks - Compile into statically linked ELF...'
 	echo $(TASK_OBJ)
+	$(CC) $(CFLAGS) -c $< -o $@
 
 %.o: %.c
 	$(CC) $(CFLAGS) -c $< -o $@
@@ -85,6 +86,11 @@ clean:
 	@echo '--- Limpiando src ---'
 	rm -f src/*.o
 	rm -f src/*.d
+	rm -f src/*.tsk
+	rm -f src/*.tsko
+	rm -f src/*.bin
+	rm -f src/*.elf
+	rm -f src/*.sym
 	rm -f src/bootloader/multiboot2/*.o
 	
 	@echo '--- Limpiando $(TARGET_DIR) ---'
