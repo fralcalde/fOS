@@ -1,6 +1,8 @@
 #ifndef __TASK_DEFINES_H__
 #define __TASK_DEFINES_H__
 
+#include "types.h"
+
 /* GDT */
 #define GDT_IDX_TASK_INITIAL 11
 #define GDT_IDX_TASK_IDLE 12
@@ -19,6 +21,9 @@
 #define TASK_B_CODE_START (0x0001A000)
 #define TASK_IDLE_CODE_START (0x0001C000)
 #define TASK_ASH_CODE_START (0x0001D000)
+
+extern uint32_t task_idle_code_start;
+// extern uint32_t task_ash_code_start;
 
 /* EFLAGS */
 

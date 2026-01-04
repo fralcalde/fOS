@@ -5,7 +5,7 @@
 ;
 ; Definicion de rutinas de atencion de interrupciones
 
-%include "print.mac"
+%include "src/print.mac"
 %define CS_RING_0_SEL    (1 << 3)
 
 %define SHARED_TICK_COUNT 0x1D000
@@ -28,6 +28,7 @@ extern page_fault_handler
 extern tasks_tick
 extern tasks_screen_update
 extern tasks_syscall_draw
+extern kb_process_scancode
 extern tasks_input_process
 extern syscall_topo
 extern syscall_waitchar
@@ -36,6 +37,9 @@ extern syscall_getchar
 ;; MMU
 extern mmu_malloco
 extern mmu_free
+
+;; Syscall handler
+extern syscall_handler
 
 ;; Definición de MACROS
 ;; -------------------------------------------------------------------------- ;;
@@ -208,7 +212,7 @@ _isr33:
     ; 2. Leemos la tecla desde el teclado y la procesamos
     in al, 0x60
     push eax
-    call tasks_input_process
+    call kb_process_scancode
     add esp, 4
     popad
     iret
@@ -300,6 +304,23 @@ global _isr98
 _isr98:
   mov eax, 0x62
   iret
+
+; Entry for all syscalls
+global _isr128
+_isr128:
+	pushad
+	push ebp
+	push edi
+	push esi
+	push edx
+	push ecx
+	push ebx
+	push eax
+	call syscall_handler
+	add esp, 4 * 7 ; Unstack all the syscall_handler arguments
+	mov [esp + offset_EAX], eax ; overwrite eax in stack
+	popad
+	iret
 
 ;; Funciones Auxiliares
 ;; -------------------------------------------------------------------------- ;;

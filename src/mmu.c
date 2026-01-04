@@ -392,14 +392,15 @@ void *mmu_pfalloc(task_id_t task_id, size_t pages) {
 }
 
 /**
- * mmu_pffree Page frame free. Desmapea una página asignada por mmu_pfalloc.
- * Actualiza todas las estructuras de seguimiento de paginas.
- * Falla si la dirección virtual proporcionada no es multiplo de PAGE_SIZE.
- * @param la dirección virtual de la página a desalojar.
+ * mmu_pffree Page frame free. Unmaps a page allocated by mmu_pfalloc.
+ * Updates all page tracking structures.
+ * It fails if the provided virtual address is not a multiple of PAGE_SIZE.
+ * @task_id The tasks which owns the to-be-freed page.
+ * @virt The to-be-freed page's virtual address.
  */
 void mmu_pffree(task_id_t task_id, vaddr_t virt) {
   kassert(virt % PAGE_SIZE == 0, "vaddr is not a page frame address.");
-  task_block_t *tb = &task_blocks[current_task];
+  task_block_t *tb = &task_blocks[task_id];
   uint32_t cr3 = tb->cr3;
   byte *task_bitmap = tb->vspace_bitmap;
   uint32_t pd_index = VIRT_PAGE_DIR(virt);

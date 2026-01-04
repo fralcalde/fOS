@@ -10,6 +10,8 @@
 
 #define PAGE_ON_DEMAND_BASE_VADDR 0x07000000
 
+extern int errno;
+
 /**
  * Suspende el proceso por una cantidad de ticks del reloj.
  *

@@ -13,6 +13,7 @@ extern GDT_DESC
 extern IDT_DESC
 extern idt_init
 extern screen_draw_layout
+extern kb_init
 extern terminal_init
 extern pic_reset
 extern pic_enable
@@ -58,7 +59,6 @@ BITS 16
 start:
     ; COMPLETAR - Deshabilitar interrupciones
 		cli
-
 
     ; Cambiar modo de video a 80 X 50
     mov ax, 0003h
@@ -111,6 +111,7 @@ modo_protegido:
     ; COMPLETAR - Inicializar pantalla
 		; call screen_draw_layout
 
+		call kb_init
 		call terminal_init
 
 		; Initialize MMU

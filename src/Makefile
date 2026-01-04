@@ -5,12 +5,13 @@
 
 MCOPY=mcopy
 
-KERNEL_SRC=kernel.asm
+KERNEL_SRC=ayoc_kernel.asm
 KERNEL_OBJ=kernel.o
 KERNEL_BIN=kernel.bin
 
-OBJ=$(KERNEL_OBJ) gdt.o screen.o idt.o isr.o pic.o keyboard_input.o mmu.o \
-		tss.o sched.o tasks.o bitmap.o terminal.o string.o stdio.o arith64.o
+OBJ=$(KERNEL_OBJ) gdt.o screen.o idt.o isr.o pic.o keyboard.o mmu.o tss.o \
+		sched.o tasks.o bitmap.o terminal.o string.o stdio.o arith64.o spinlock.o \
+		errno.o syscalls.o
 
 # Dependencias, generado por el flag -MMD de gcc, util para recompilar 
 # cuando actualizamos headers.
@@ -32,7 +33,7 @@ TASKSCFLAGS=$(CFLAGS_EASY) -DORGA2__TAREA__
 TASKIDLE=idle.tsk
 TASKASHELL=ash.tsk
 TASKA=taskTipear.tsk
-TASKB=taskPong.tsk
+TASKB=taskUseMemory.tsk
 
 TASKS=tareas.tsk
 
@@ -126,7 +127,7 @@ task%.tsko: tareas/task%.c
 	@echo 'Compiling task: '$@
 	$(CC) $(TASKSCFLAGS) -MMD -c -o $@ $^
 
-%.tsk: tareas/task_prelude.o %.tsko
+%.tsk: tareas/task_prelude.o %.tsko errno.o
 	@echo 'Linkeando tarea: '$@
 	$(LD) $(LDTASKFLAGS) -o $@.tmp $^
 	@echo ''
@@ -140,6 +141,7 @@ tasks: $(TASKSBINS)
 	$(QUIET) dd if=$(TASKIDLE) bs=1 count=4K of=$(TASKS) seek=16K  status=noxfer > /dev/null 2>&1
 	$(QUIET) dd if=$(TASKASHELL) bs=1 count=8K of=$(TASKS) seek=20K 2>&1
 	@echo ''
+
 
 clean:
 	@echo 'Limpiando todo...'

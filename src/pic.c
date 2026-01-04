@@ -14,6 +14,24 @@ static __inline __attribute__((always_inline)) void outb(uint32_t port,
                                                          uint8_t data) {
   __asm __volatile("outb %0,%w1" : : "a"(data), "d"(port));
 }
+
+void set_up_pit(uint16_t freq) {
+  // El PIT (Programmable Interrupt Timer) corre a 1193182Hz.
+  // Cada iteracion del clock decrementa un contador interno, cuando
+  // éste llega a cero se emite la interrupción. El valor inicial es 0x0 que
+  // indica 65536, es decir 18.206 Hz
+  //
+  // Como lo hicimos en assembler: freq = 2048
+  // mov ax, 2048
+  // out 0x40, al
+  // rol ax, 8
+  // out 0x40, al
+
+  outb(0x40, freq);
+  freq = freq >> 8;
+  outb(0x40, freq);
+}
+
 void pic_finish1(void) { outb(PIC1_PORT, 0x20); }
 void pic_finish2(void) {
   outb(PIC1_PORT, 0x20);

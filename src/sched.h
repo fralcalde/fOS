@@ -10,6 +10,7 @@
 #define __SCHED_H__
 
 #include "task_defines.h"
+#include "tasks.h"
 #include "types.h"
 
 extern size_t current_task;

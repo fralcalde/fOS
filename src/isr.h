@@ -42,4 +42,6 @@ void _isr92(); // syscall topo
 void _isr93(); // syscall getchar
 void _isr98();
 
+void _isr128(); // Syscalls
+
 #endif //  __ISR_H__

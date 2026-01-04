@@ -10,6 +10,8 @@
 #include "defines.h"
 #include "kassert.h"
 #include "mmu.h"
+#include "task_defines.h"
+#include <stdint.h>
 
 /*
  * TSS de la tarea inicial (sólo se usa para almacenar el estado del procesador
@@ -20,7 +22,7 @@ tss_t tss_initial = {0};
 tss_t tss_idle = {
     .ss1 = 0,
     .cr3 = KERNEL_PAGE_DIR,
-    .eip = TASK_IDLE_CODE_START,
+    .eip = (uint32_t)&task_idle_code_start,
     .eflags = EFLAGS_IF,
     .esp = KERNEL_STACK,
     .ebp = KERNEL_STACK,
@@ -94,7 +96,6 @@ tss_t tss_create_user_task(paddr_t code_start) {
  * Inicializa las primeras entradas de tss (inicial y idle)
  */
 void tss_init(void) {
-  // COMPLETAR
   gdt[GDT_IDX_TASK_IDLE] = tss_gdt_entry_for_task(&tss_idle);
   gdt[GDT_IDX_TASK_INITIAL] = tss_gdt_entry_for_task(&tss_initial);
 }
