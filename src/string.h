@@ -18,14 +18,18 @@
 
 void *memset(void *s, int c, size_t n);
 void memcpy(void *dst, void *src, size_t len);
+int memcmp(const void *cs, const void *ct, size_t count);
 uint32_t strlen(const char *string);
+int strcmp(const char *s1, const char *s2);
 void strcpy(char *dst, const char *src);
 void strcat(char *dst, const char *src);
 void strcatc(char *dst, char c);
 void strbackspace(char *string);
 void strclear(char *string);
 char *strchr(char *s, char c);
+size_t strcchr(char *s, char c);
 uint32_t strspn(char *src, const char *delim);
 char *strtok(char *src, const char *delim);
+char *strstr(const char *s1, const char *s2);
 
 #endif // !__STRING_H

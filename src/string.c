@@ -31,6 +31,22 @@ void memcpy(void *dst, void *src, size_t len) {
 }
 
 /**
+ * memcmp - Compare two areas of memory. Thanks Linux.
+ * @cs: One area of memory
+ * @ct: Another area of memory
+ * @count: The size of the area.
+ */
+int memcmp(const void *cs, const void *ct, size_t count) {
+  const unsigned char *su1, *su2;
+  int res = 0;
+
+  for (su1 = cs, su2 = ct; 0 < count; ++su1, ++su2, count--)
+    if ((res = *su1 - *su2) != 0)
+      break;
+  return res;
+}
+
+/**
  * memchr - Find a character in an area of memory.
  * Code stolen from linux. Thanks linus.
  * @s: The memory area
@@ -54,6 +70,17 @@ uint32_t strlen(const char *string) {
   uint32_t res = 0;
   while (*(string + res) != '\0') {
     res++;
+  }
+
+  return res;
+}
+
+int strcmp(const char *s1, const char *s2) {
+  bool res = true;
+  while (*s1 != '\0' && res) {
+    res &= *s1 == *s2;
+    s1++;
+    s2++;
   }
 
   return res;
@@ -99,10 +126,11 @@ void strclear(char *string) {
 }
 
 /**
- * strchr - Find the first occurrence of a character in a string
+ * strchr - Find the first occurrence of a character in a string.
  * Code stolen from linux. Thanks linus.
- * @s: The string to be searched
- * @c: The character to search for
+ * @s: The string to be searched.
+ * @c: The character to search for.
+ * @return: Pointer to the position where the first occurrence was found.
  */
 char *strchr(char *s, char c) {
   for (; *s != c; s++) {
@@ -112,6 +140,24 @@ char *strchr(char *s, char c) {
   }
 
   return s;
+}
+
+/**
+ * strcchr - Count the number of occurrences of a character in a string.
+ * This one I actually coded my self hehe.
+ * @s: The string to be searched.
+ * @c: The character to search for.
+ * @return: The number of occurrences of character 'c' in string 's'.
+ */
+size_t strcchr(char *s, char c) {
+  size_t count = 0;
+  for (; *s != '\0'; s++) {
+    if (*s == c) {
+      count++;
+    }
+  }
+
+  return count;
 }
 
 uint32_t strspn(char *src, const char *delim) {
@@ -151,9 +197,31 @@ char *strtok(char *src, const char *delim) {
 
   // Scan leading delimiters
   token_size = strspn(src, delim);
-  token = mmu_malloco(token_size);
+  token = mmu_kmalloc(token_size);
   memcpy(token, src, token_size + 1);
   *(token + token_size) = '\0';
 
   return token;
+}
+
+/**
+ * strstr - Find the first substring in a %NUL terminated string.
+ * Thanks Linux.
+ * @s1: The string to be searched
+ * @s2: The string to search for
+ */
+char *strstr(const char *s1, const char *s2) {
+  int l1, l2;
+
+  l2 = strlen(s2);
+  if (!l2)
+    return (char *)s1;
+  l1 = strlen(s1);
+  while (l1 >= l2) {
+    l1--;
+    if (!memcmp(s1, s2, l2))
+      return (char *)s1;
+    s1++;
+  }
+  return NULL;
 }

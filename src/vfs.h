@@ -1,0 +1,66 @@
+#ifndef __VFS_H
+#define __VFS_H
+
+#include "types.h"
+
+#define VFS_TYPE_LENGTH 32
+#define VFS_PATH_LENGTH 64
+#define MAX_MOUNTPOINTS 4
+#define MAX_OPENED_FILES 64
+
+#define ERROR -1
+
+typedef enum {
+  FREE,
+  USED,
+} vfs_fd_status;
+
+typedef enum {
+  RAM,
+  EXTERNAL,
+} storage_type_t;
+
+typedef struct {
+  int (*open)(const char *path, int flags, ...);
+  int (*close)(int file_desriptor);
+  size_t (*read)(int file_descriptor, char *read_buffer, size_t nbytes);
+  size_t (*write)(int file_descriptor, const void *write_buffer, size_t nbytes);
+} fs_operations_t;
+
+typedef struct {
+  char fs_type[VFS_TYPE_LENGTH];
+  storage_type_t type;
+  union {
+    paddr_t data_start;           // The physical address where the fs starts.
+    char device[VFS_PATH_LENGTH]; // Never used... Maybe some day :)
+  };
+  char mountpoint[VFS_PATH_LENGTH];
+  fs_operations_t *operations;
+} mountpoint_t;
+
+typedef struct {
+  // USED file descriptor?
+  // FREE file descriptor?
+  vfs_fd_status status;
+  // File system specific identification.
+  int fs_file_id;
+  mountpoint_t *mountpoint;
+  char *filename;
+  size_t buf_read_pos;
+  size_t buf_write_pos;
+  size_t file_size;
+  char *file_buffer;
+} file_descriptor_t;
+
+void vfs_init(void);
+int vfs_mount(char *device, char *target, char *fs_type);
+int vfs_umount(char *device, char *target);
+static mountpoint_t *get_mountpoint(const char *path);
+static size_t get_mountpoint_depth(mountpoint_t *m);
+static char *get_specific_fs_path(mountpoint_t *mp, const char *abs_path);
+int open(const char *path, int flags, ...);
+int close(size_t vfs_fd_id);
+int read(size_t vfs_fd_id, void *buf, size_t nbytes);
+int write(size_t vfs_fd_id, void *buf, size_t nbytes);
+
+#endif // !__VFS_H

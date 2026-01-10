@@ -1,12 +1,13 @@
 ENTRY(_start)
-_KERNEL_BASE_ = 0x1000;
 
 SECTIONS {
-  .text.start (_KERNEL_BASE_) : {
+	. = 4K;
+
+	_kernel_start_ = .;
+  .text.start : {
 		*( .multiboot )
     src/bootloader/multiboot2/boot.o( .text )
   }
-
 
   .text : ALIGN(CONSTANT(MAXPAGESIZE)) {
 		_TEXT_START_ = .;
@@ -34,6 +35,8 @@ SECTIONS {
 		task_idle_code_start = .;
 		*idle.o( .text )
 	}
+	_kernel_end_ = .;
+
 
 }
 

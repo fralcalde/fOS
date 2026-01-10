@@ -19,7 +19,7 @@ DEP=$(OBJ:%.o=%.d)
 DISK_IMG=diskette.img
 DISK_IMG_BZ=diskette.img.bz2
 
-CFLAGS=-Wall -Wextra -pedantic -std=c99 -Og -ggdb \
+CFLAGS=-Wall -Wextra -pedantic -std=c99 -O0 -ggdb \
   -m32 -march=i386 -ffreestanding -fno-pie -fno-zero-initialized-in-bss \
 	-fno-stack-protector
 
