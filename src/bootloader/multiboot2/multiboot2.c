@@ -19,6 +19,8 @@
  * along with this program.  If not, see <http://www.gnu.org/licenses/>.
  */
 #include "multiboot2.h"
+#include "../../modules.h"
+#include "../../string.h"
 
 /*  Macros. */
 
@@ -86,6 +88,17 @@ void print_multiboot2(unsigned long magic, unsigned long addr) {
                 ((struct multiboot_tag_module *)tag)->mod_start,
                 ((struct multiboot_tag_module *)tag)->mod_end,
                 ((struct multiboot_tag_module *)tag)->cmdline);
+
+      // We should keep track of these, so we can reserve memory addreses for
+      // them later. Can't do it now since we didn't initialize MMU yet.
+      char *module_name = ((struct multiboot_tag_module *)tag)->cmdline;
+      paddr_t mod_start = ((struct multiboot_tag_module *)tag)->mod_start;
+      paddr_t mod_end = ((struct multiboot_tag_module *)tag)->mod_end;
+      if (strcmp("ramdisk", module_name)) {
+        rm_printf("Ramdisk module found!\n");
+        pre_register_module(RAMDISK, mod_start, mod_end);
+      }
+
       break;
     case MULTIBOOT_TAG_TYPE_BASIC_MEMINFO:
       rm_printf("mem_lower = %uKB, mem_upper = %uKB\n",

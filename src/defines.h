@@ -150,7 +150,7 @@ MMU_ENTRY_PADDR(X) devuelve la dirección física de la base de un page frame o
 
 // Direcciones fisicas para páginas libres
 #define KERNEL_FREE_PAGES_START (0x100000)
-#define USER_FREE_PAGES_START (0x400000)
+#define USER_FREE_PAGES_START (0x4000000)
 
 /* Task switching defines */
 /* -------------------------------------------------------------------------- */

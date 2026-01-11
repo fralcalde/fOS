@@ -112,11 +112,11 @@ void tasks_init(void) {
 }
 
 // Load into task register the initial task
-void load_initial_task() {
+void load_initial_task(uint16_t selector) {
   __asm__ volatile("mov %0, %%ax\n"
                    "ltr %%ax"
                    :
-                   : "i"(INITIAL_TASK_SEL)
+                   : "r"(selector)
                    : "memory", "cc");
   // mov ax, INITIAL_TASK_SEL
   // ltr ax

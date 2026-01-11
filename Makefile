@@ -9,7 +9,7 @@
 BOOT_OBJ=src/bootloader/multiboot2/boot.o src/bootloader/multiboot2/multiboot2.o
 SRC_OBJ=kernel.o gdt.o screen.o idt.o isr.o pic.o keyboard.o mmu.o tss.o \
 				sched.o tasks.o bitmap.o terminal.o string.o stdio.o arith64.o \
-				spinlock.o errno.o syscalls.o idle.o
+				spinlock.o errno.o syscalls.o idle.o vfs.o fs/ustar.o modules.o
 TASK_OBJ=shell/ash.o
 OBJ=$(SRC_OBJ:%=src/%) #$(TASK_OBJ:%=src/tareas/%)
 
@@ -47,8 +47,9 @@ QUIET = @
 all:  clean tasks image
 
 tasks:
-	echo 'Tasks - Nothing for now...'
+	echo 'Tasks - Compile into statically linked ELF...'
 	echo $(TASK_OBJ)
+	$(CC) $(CFLAGS) -c $< -o $@
 
 %.o: %.c
 	$(CC) $(CFLAGS) -c $< -o $@
@@ -59,7 +60,7 @@ tasks:
 fOS.elf: $(BOOT_OBJ) $(OBJ)
 	$(LD) $(LDFLAGS) $(BOOT_OBJ) $(OBJ) -o $(TARGET_DIR)/$(TARGET)
 
-fOS.bin: fOS.elf
+fOS.bin: fOS.elf initramfs.tar
 	mkdir -p $(TARGET_DIR)/isodir/boot/grub
 	cp $(TARGET_DIR)/fOS.elf $(TARGET_DIR)/isodir/boot/fOS.elf
 	cp src/bootloader/multiboot2/grub.cfg $(TARGET_DIR)/isodir/boot/grub/grub.cfg
@@ -77,6 +78,10 @@ fOS: qemu
 catedra:
 	make --directory=src/ gdb
 
+initramfs.tar:
+	mkdir -p $(TARGET_DIR)/isodir
+	tar -cvf $(TARGET_DIR)/isodir/$@ initramfs/*
+
 seed:
 	RNG=$$(head -c 32 /dev/urandom | shasum -a 256 | cut -c1-16);\
 	sed -i "s/seed.*/seed=0x$${RNG}ull;/" seed.c;\
@@ -85,6 +90,11 @@ clean:
 	@echo '--- Limpiando src ---'
 	rm -f src/*.o
 	rm -f src/*.d
+	rm -f src/*.tsk
+	rm -f src/*.tsko
+	rm -f src/*.bin
+	rm -f src/*.elf
+	rm -f src/*.sym
 	rm -f src/bootloader/multiboot2/*.o
 	
 	@echo '--- Limpiando $(TARGET_DIR) ---'
