@@ -1,4 +1,5 @@
 #include "vfs.h"
+#include "fs/ustar.h"
 #include "kassert.h"
 #include "mmu.h"
 #include "stdio.h"
@@ -12,25 +13,17 @@ file_descriptor_t vfs_open_files[MAX_OPENED_FILES];
 void vfs_init() {
   mountpoints = mmu_kmalloc(MAX_MOUNTPOINTS * sizeof(mountpoint_t));
   memset(mountpoints, 0, MAX_MOUNTPOINTS * sizeof(mountpoint_t));
+
   // Initialize first FS. Probably the ram disk.
   strcpy(mountpoints->fs_type, "ustar");
   memset(mountpoints->device, '\0', VFS_TYPE_LENGTH);
   strcpy(mountpoints->mountpoint, "/");
-
-  memset((mountpoints + 1)->fs_type, '\0', VFS_TYPE_LENGTH);
-  memset((mountpoints + 1)->device, '\0', VFS_TYPE_LENGTH);
-  strcpy((mountpoints + 1)->mountpoint, "/home/gopro");
-
-  memset((mountpoints + 2)->fs_type, '\0', VFS_TYPE_LENGTH);
-  memset((mountpoints + 2)->device, '\0', VFS_TYPE_LENGTH);
-  strcpy((mountpoints + 2)->mountpoint, "/mnt");
+  mountpoints->operations = mmu_kmalloc(sizeof(fs_operations_t));
+  mountpoints->operations->open = &ustar_open;
+  mountpoints->operations->read = &ustar_read;
 
   // Initialize all vfs file_descriptors.
   memset(vfs_open_files, 0, MAX_OPENED_FILES * sizeof(file_descriptor_t));
-
-  char *s1 = "/home/gopro/Documents";
-  char *res1 = get_specific_fs_path(&mountpoints[1], s1);
-  printf("The fs specific path is: %s\n", res1);
 }
 
 int vfs_mount(char *device, char *target, char *fs_type) {
@@ -88,11 +81,11 @@ int open(const char *path, int flags, ...) {
 
   char *rel_path = get_specific_fs_path(mountpoint, path);
 
-  int fs_specific_id = mountpoint->operations->open(path, flags);
+  int fs_specific_id = mountpoint->operations->open(rel_path, flags);
   kassert(fs_specific_id != ERROR, "VFS: FS driver returned error");
 
   // Search for available vfs file descriptor:
-  while (vfs_open_files[vfs_id].status != USED && vfs_id < MAX_OPENED_FILES) {
+  while (vfs_open_files[vfs_id].status == USED && vfs_id < MAX_OPENED_FILES) {
     vfs_id++;
   }
 

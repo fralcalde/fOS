@@ -49,12 +49,38 @@ ustar_header_t *tar_file_lookup(const char *filename) {
   }
 
   // If we exited the lookup here, it means we didn't find the file.
-  // We should probably return an empty header.
-  // current_record should be pointing to the second zeroed record...
+  // We should probably return a NULL pointer.
+  current_record = NULL;
   return current_record;
 }
 
 static bool is_zeroed_record(ustar_header_t *header) {
   bool res = header->file_name[0] == '\0';
   return res;
+}
+
+int ustar_open(const char *filename, int flags, ...) {
+  ustar_header_t *f_header = tar_file_lookup(filename);
+
+  if (f_header == NULL) {
+    return EFILENOTFOUND;
+  }
+
+  return (size_t)f_header;
+}
+
+size_t ustar_read(int file_descriptor, char *buf, size_t nbytes) {
+  ustar_header_t *f_header = (ustar_header_t *)file_descriptor;
+  size_t fsize = octascii2dec(f_header->file_size, 12);
+
+  if (fsize < nbytes) {
+    nbytes = fsize;
+  }
+
+  // f_header + 1 is the start of the file's data.
+  // f_header + 1 translates to f_header + 512bytes which is the size in bytes
+  // of the header.
+  memcpy(buf, f_header + 1, nbytes);
+
+  return nbytes;
 }

@@ -31,6 +31,9 @@
 #define FIFOTYPE '6' /* FIFO special. */
 #define CONTTYPE '7' /* Reserved. */
 
+// Error
+#define EFILENOTFOUND -1
+
 typedef struct {
   char file_name[100];
   char file_mode[8];          // Octal
@@ -54,5 +57,7 @@ void ustar_fs_init(paddr_t fs_start);
 static size_t octascii2dec(char *str, size_t size);
 static bool is_zeroed_record(ustar_header_t *header);
 ustar_header_t *tar_file_lookup(const char *filename);
+int ustar_open(const char *filename, int flags, ...);
+size_t ustar_read(int file_descriptor, char *buf, size_t nbytes);
 
 #endif // !__USTAR_H__
