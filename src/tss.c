@@ -17,7 +17,21 @@
  * TSS de la tarea inicial (sólo se usa para almacenar el estado del procesador
  * al hacer el salto a la tarea idle
  */
-tss_t tss_initial = {0};
+tss_t tss_initial = {
+    .ss1 = 0,
+    .cr3 = KERNEL_PAGE_DIR,
+    .eip = 0x269c,
+    .eflags = EFLAGS_IF,
+    .esp = KERNEL_STACK,
+    .ebp = KERNEL_STACK,
+    .cs = GDT_CODE_0_SEL,
+    .ds = GDT_DATA_0_SEL,
+    .es = GDT_DATA_0_SEL,
+    .gs = GDT_DATA_0_SEL,
+    .fs = GDT_DATA_0_SEL,
+    .ss = GDT_DATA_0_SEL,
+
+};
 // TSS de la tarea idle
 tss_t tss_idle = {
     .ss1 = 0,
@@ -59,6 +73,32 @@ void tss_set(tss_t tss, int8_t task_id) {
   kassert(task_id >= 0 && task_id < MAX_TASKS, "Invalid task_id");
 
   tss_tasks[task_id] = tss;
+}
+
+tss_t tss_create_kernel_task(paddr_t code_start) {
+  // COMPLETAR: es correcta esta llamada a mmu_init_task_dir?
+  uint32_t cr3 = KERNEL_PAGE_DIR;
+  // No need for a user stack
+  vaddr_t stack = (vaddr_t)mmu_kmalloc(PAGE_SIZE) + PAGE_SIZE;
+  // COMPLETAR: pedir pagina de kernel para la pila de nivel cero
+  vaddr_t stack0 = stack;
+  // COMPLETAR: a donde deberia apuntar la pila de nivel cero?
+  vaddr_t esp0 = stack0 + PAGE_SIZE;
+  return (tss_t){
+      .cr3 = cr3,
+      .esp = stack,
+      .ebp = stack,
+      .eip = code_start,
+      .cs = GDT_CODE_0_SEL,
+      .ds = GDT_DATA_0_SEL,
+      .es = GDT_DATA_0_SEL,
+      .fs = GDT_DATA_0_SEL,
+      .gs = GDT_DATA_0_SEL,
+      .ss = GDT_DATA_0_SEL,
+      .ss0 = GDT_DATA_0_SEL,
+      .esp0 = esp0,
+      .eflags = EFLAGS_IF,
+  };
 }
 
 /**

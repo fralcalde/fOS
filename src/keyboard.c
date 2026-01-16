@@ -7,14 +7,19 @@
 */
 
 #include "keyboard.h"
+#include "kassert.h"
+#include "mmu.h"
+#include "spinlock.h"
 #include "string.h" // memcpy
 #include "terminal.h"
 
+// No idea what a good size is. For now let's go with 256.
 #define KB_BUF_SIZE 256
 
 static kb_event_t event_buf[KB_BUF_SIZE];
 static uint8_t buf_pos = 0;
 static uint8_t modifiers = 0;
+static spinlock_t spinlock = {.locked = true};
 
 // Reference: https://aeb.win.tue.nl/linux/kbd/scancodes-10.html#scancodesets
 static const kscancode set1_mapping[] = {
@@ -214,37 +219,19 @@ void kb_init() { memset(event_buf, 0, sizeof(kb_event_t) * KB_BUF_SIZE); }
  * Any scancode that would overflow the buffer is ignored.
  */
 static void kb_write_buffer(kb_event_t ev) {
-  if (++buf_pos == KB_BUF_SIZE - 1) {
-    return;
+  if (++buf_pos == KB_BUF_SIZE) {
+    buf_pos = 0;
   }
 
-  event_buf[buf_pos % KB_BUF_SIZE] = ev;
-  buf_pos++;
+  event_buf[buf_pos] = ev;
 }
 
 char kb_read_buffer() {
-  kb_event_t ev;
-  char chr = '\0';
-
-  ev = event_buf[0];
-  chr = kb_get_printable_char(ev);
-
-  for (uint32_t i = 0; i < KB_BUF_SIZE - 1; i++) {
-    memcpy(&event_buf[i], &event_buf[i + 1], sizeof(kb_event_t));
-  }
+  kb_event_t ev = event_buf[buf_pos];
+  char chr = kb_get_printable_char(ev);
 
   return chr;
 }
-// uint8_t read_buf() {
-//   uint8_t scancode = scancode_buf[out];
-//   for (uint32_t i = 0; i < BUF_SIZE; i++) {
-//     memcpy(scancode_buf + i, scancode_buf + i + 1, sizeof(uint8_t));
-//   }
-//   memset(scancode_buf + in, '\0', BUF_SIZE - in);
-//   in--;
-//
-//   return scancode;
-// }
 
 void kb_process_scancode(uint8_t scancode) {
   kb_event_t event;
@@ -258,9 +245,15 @@ void kb_process_scancode(uint8_t scancode) {
   kb_write_buffer(event);
 
   char c = kb_get_printable_char(event);
+
   if (c != '\0') {
-    terminal_putchar(c);
+    release(&spinlock);
   }
+  // release(&spinlock);
+
+  // if (c != '\0') {
+  //   terminal_putchar(c);
+  // }
 }
 
 static void kb_process_modifiers(kscancode code) {
@@ -316,4 +309,28 @@ static char kb_get_printable_char(kb_event_t ev) {
     chr = kcode_to_char[ev.scancode];
   }
   return chr;
+}
+
+// --- File system stuff ---
+// We don't keep track of "different keyboards".
+// Always return file descriptor 0.
+int keyboard_open(const char *path_ignored, int flags, ...) { return 0; }
+
+size_t keyboard_read(int fd_ignored, char *buf, size_t nbytes) {
+  acquire(&spinlock);
+  size_t i = 0;
+
+  while (i < nbytes) {
+    char c = kb_read_buffer();
+    *(buf + i) = c;
+    i++;
+  }
+
+  *(buf + i) = '\0';
+  return i;
+}
+
+size_t keyboard_write(int fd_ignored, const void *buf, size_t nbytes) {
+  kassert(false, "Keyboard: Why are we writing to the keyboard?");
+  return -1;
 }

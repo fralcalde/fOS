@@ -15,10 +15,47 @@
 #include "screen.h"
 #include "shared.h"
 #include "task_defines.h"
+#include "tasks/ktask_test.h"
 #include "tss.h"
 #include "types.h"
 
 void tasks_screen_draw();
+
+size_t create_kernel_task(paddr_t addr) {
+  size_t gdt_id;
+  size_t task_id;
+  task_block_t *tb = task_blocks;
+
+  for (gdt_id = GDT_TSS_START; gdt_id < GDT_COUNT; gdt_id++) {
+    if (gdt[gdt_id].p == 0) {
+      break;
+    }
+  }
+  kassert(gdt_id < GDT_COUNT, "No hay entradas disponibles en la GDT");
+
+  size_t i = 0;
+  while (i < MAX_TASKS && tb->state != TASK_SLOT_FREE) {
+    i++;
+    tb += 1;
+  }
+
+  task_id = i;
+
+  tss_tasks[task_id] = tss_create_kernel_task(addr);
+  gdt[gdt_id] = tss_gdt_entry_for_task(&tss_tasks[task_id]);
+
+  // Task block
+  tb->id = task_id;
+  tb->selector = gdt_id << 3;
+  tb->cr3 = tss_tasks[task_id].cr3;
+  tb->state = TASK_PAUSED;
+  tb->vspace_bitmap = (byte *)TASK_BITMAP_VADDR;
+  tb->used_pages = 2;
+  tb->stdin = '\0';
+
+  selected_task = task_id;
+  return task_id;
+}
 
 /**
  * Crea una tarea en base a su tipo e indice número de tarea en la GDT
@@ -101,6 +138,8 @@ void tasks_init(void) {
   // tasks_screen_draw();
 
   // Creamos las tareas
+  task_id = create_kernel_task((paddr_t)&ktask_test);
+  sched_enable_task(task_id);
   // task_id = create_task(task_ash_code_start);
   // sched_enable_task(task_id);
   // task_id = create_task(TASK_A_CODE_START);
@@ -112,14 +151,22 @@ void tasks_init(void) {
 }
 
 // Load into task register the initial task
-void load_initial_task(uint16_t selector) {
+void load_initial_task() {
   __asm__ volatile("mov %0, %%ax\n"
                    "ltr %%ax"
                    :
-                   : "r"(selector)
+                   : "i"(INITIAL_TASK_SEL)
                    : "memory", "cc");
   // mov ax, INITIAL_TASK_SEL
   // ltr ax
+}
+
+void jump_to_task(uint16_t selector) {
+  __asm__ volatile("ljmp %0,%1"
+                   :
+                   : "i"(IDLE_TASK_SEL), "i"(0x0)
+                   : "memory", "cc");
+  // jmp selector:0x0
 }
 
 // Asume table has enough space.

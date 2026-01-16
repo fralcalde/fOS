@@ -2,6 +2,7 @@
 #include "defines.h"
 #include "stdio.h"
 #include "string.h"
+#include "vfs.h"
 #include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
@@ -92,9 +93,10 @@ void terminal_putchar(char c) {
   }
 }
 
-void terminal_write(const char *data, size_t size) {
+size_t terminal_write(const char *data, size_t size) {
   for (size_t i = 0; i < size; i++)
     terminal_putchar(data[i]);
+  return size;
 }
 
 void terminal_writestring(const char *data) {
@@ -105,10 +107,11 @@ void terminal_scroll() {
   for (uint32_t line = 1; line < VGA_HEIGHT; line++) {
     uint16_t *line0 = terminal_buffer + (line - 1) * VGA_WIDTH;
     uint16_t *line1 = terminal_buffer + line * VGA_WIDTH;
-    memcpy(line0, line1, VGA_WIDTH);
+    memcpy(line0, line1, VGA_WIDTH * sizeof(uint16_t));
   }
 
-  memset((terminal_buffer + (VGA_HEIGHT - 1) * VGA_WIDTH), '\0', VGA_WIDTH);
+  memset((terminal_buffer + (VGA_HEIGHT - 1) * VGA_WIDTH), '\0',
+         VGA_WIDTH * sizeof(uint16_t));
 }
 
 //  _._     _,-'""`-._
@@ -132,4 +135,24 @@ void terminal_init(void) {
   /* Newline support is left as an exercise. */
   terminal_draw_cat();
   terminal_writestring("Welcome to fOS.\n");
+}
+
+// File system stuff
+// We do this so we can use the terminal as a mountpoint.
+int terminal_open(const char *ignored, int flags, ...) { return 0; }
+
+size_t terminal_read(int fd_ignored, char *buf, size_t nbytes) {
+  int read_bytes = 0;
+
+  for (; read_bytes < nbytes && read_bytes < VGA_WIDTH * VGA_HEIGHT;
+       read_bytes++) {
+    *(buf + read_bytes) = (char)(*(terminal_buffer + read_bytes) & 0xFF);
+  }
+
+  return read_bytes;
+}
+
+size_t terminal_write_from_buf(int fd, const void *buf, size_t nbytes) {
+  terminal_write(buf, nbytes);
+  return nbytes;
 }

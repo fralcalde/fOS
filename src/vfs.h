@@ -5,8 +5,24 @@
 
 #define VFS_TYPE_LENGTH 32
 #define VFS_PATH_LENGTH 64
-#define MAX_MOUNTPOINTS 4
+#define MAX_MOUNTPOINTS 32
 #define MAX_OPENED_FILES 64
+
+// Pre-defined mountpoints:
+// 		Mountpoint for keyboard.
+#define MP_KEYB 0
+#define MP_KEYB_PATH "/dev/keyboard"
+#define MP_KEYB_FSTYPE "device"
+
+// 		Mountpoint for terminal.
+#define MP_TERMINAL 1
+#define MP_TERMINAL_PATH "/dev/terminal"
+#define MP_TERMINAL_FSTYPE "device"
+
+// 		Mountpoint for the initial ramdisk.
+#define MP_INITRAMDISK 2
+#define MP_INITRAMDISK_PATH "/initramdisk"
+#define MP_INITRAMDISK_FSTYPE "ustar"
 
 #define ERROR -1
 
@@ -14,11 +30,6 @@ typedef enum {
   FREE,
   USED,
 } vfs_fd_status;
-
-typedef enum {
-  RAM,
-  EXTERNAL,
-} storage_type_t;
 
 typedef struct {
   int (*open)(const char *path, int flags, ...);
@@ -29,11 +40,7 @@ typedef struct {
 
 typedef struct {
   char fs_type[VFS_TYPE_LENGTH];
-  storage_type_t type;
-  union {
-    paddr_t data_start;           // The physical address where the fs starts.
-    char device[VFS_PATH_LENGTH]; // Never used... Maybe some day :)
-  };
+  char device[VFS_PATH_LENGTH]; // Never used... Maybe some day :)
   char mountpoint[VFS_PATH_LENGTH];
   fs_operations_t *operations;
 } mountpoint_t;
