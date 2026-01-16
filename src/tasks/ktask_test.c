@@ -1,0 +1,57 @@
+#include "ktask_test.h"
+#include "../mmu.h"
+#include "../stdio.h"
+#include "../string.h"
+#include "../vfs.h"
+#include <stdbool.h>
+
+void ktask_test() {
+  // File testing!!
+
+  // Reading file from initramdisk.
+  char *data = mmu_kmalloc(32);
+  memset(data, '\0', 32);
+  int fd = open("/initramdisk/initramfs/lorem-ipsum", 0);
+  read(fd, data, 32);
+  printf(
+      "Reading 32 bytes from file /initramdisk/initramfs/lorem-ipsum: \n%s\n",
+      data);
+  mmu_kpffree((vaddr_t)data);
+
+  // Reading from terminal
+  char *terminal = mmu_kmalloc(80 * 5);
+  memset(terminal, '\0', PAGE_SIZE);
+  int fd2 = open("/dev/terminal", 0);
+  read(fd2, terminal, 80 * 5);
+  // terminal_read(0, terminal, 80 * 5);
+  printf("Reading from terminal: \n%s\n", terminal);
+
+  // Writing to terminal
+  data = "Escribir directo a /dev/terminal es todo un tema viste...\n";
+  int fd3 = open("/dev/terminal", 0);
+  write(fd3, data, strlen(data));
+
+  // Reading from keyboard
+  // For this test we need to enable interrupts and load this task into TR
+  // This works like a minimal shell :D
+  int fd4 = open("/dev/keyboard", 0);
+  char *keyb_data = mmu_kmalloc(256);
+  char *keyb_char = mmu_kmalloc(1);
+  while (true) {
+    printf("Keyb input: ");
+    do {
+      read(fd4, keyb_char, 1);
+      printf("%c", *keyb_char);
+      strcatc(keyb_data, *keyb_char);
+    } while (*keyb_char != '\n');
+
+    printf("Entered line was: %s", keyb_data);
+    memset(keyb_data, '\0', 256);
+  }
+
+  mmu_kpffree((vaddr_t)keyb_data);
+  mmu_kpffree((vaddr_t)keyb_char);
+
+  while (true) {
+  }
+}

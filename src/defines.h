@@ -24,7 +24,7 @@ TALLER System Programming - Arquitectura y Organizacion de Computadoras - FCEN
 /* Misc */
 /* -------------------------------------------------------------------------- */
 // Y Filas
-#define SIZE_N 50
+#define SIZE_N 25
 #define ROWS SIZE_N
 
 // X Columnas

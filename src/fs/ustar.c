@@ -20,6 +20,7 @@ size_t octascii2dec(char *str, size_t size) {
 
 ustar_header_t *tar_file_lookup(const char *filename) {
   char tar_filename[256];
+  memset(tar_filename, '\0', 256);
   int zero_counter;
 
   ustar_header_t *current_record = (ustar_header_t *)fs_start;

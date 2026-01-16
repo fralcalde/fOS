@@ -9,7 +9,8 @@
 BOOT_OBJ=src/bootloader/multiboot2/boot.o src/bootloader/multiboot2/multiboot2.o
 SRC_OBJ=kernel.o gdt.o screen.o idt.o isr.o pic.o keyboard.o mmu.o tss.o \
 				sched.o tasks.o bitmap.o terminal.o string.o stdio.o arith64.o \
-				spinlock.o errno.o syscalls.o idle.o vfs.o fs/ustar.o modules.o
+				spinlock.o errno.o syscalls.o idle.o vfs.o fs/ustar.o modules.o \
+				tasks/ktask_test.o
 TASK_OBJ=shell/ash.o
 OBJ=$(SRC_OBJ:%=src/%) #$(TASK_OBJ:%=src/tareas/%)
 

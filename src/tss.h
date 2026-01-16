@@ -60,6 +60,7 @@ extern tss_t tss_idle;
 void tss_init(void);
 
 extern tss_t tss_tasks[MAX_TASKS];
+tss_t tss_create_kernel_task(uint32_t cr3);
 tss_t tss_create_user_task(uint32_t cr3);
 gdt_entry_t tss_gdt_entry_for_task(tss_t *tss);
 

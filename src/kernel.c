@@ -25,6 +25,7 @@
 #include "pic.h"
 #include "sched.h"
 #include "stdio.h"
+#include "string.h"
 #include "tasks.h"
 #include "terminal.h"
 #include "tss.h"
@@ -74,18 +75,10 @@ void cmain() {
   printf("Initramfs loaded at: 0x%x\n", (void *)ramdisk_mod);
   ustar_fs_init(ramdisk_mod->mod_start);
 
-  char *data = mmu_kmalloc(512);
-  int fd = open("/initramfs/lorem-ipsum", 0);
-  read(fd, data, 512);
-  printf("Reading file /initramfs/lorem-ipsum: \n%s\n", data);
-
-  load_initial_task(INITIAL_TASK_SEL);
+  load_initial_task();
+  jump_to_task(IDLE_TASK_SEL);
 
   // Jump to idle task
-  __asm__ volatile("ljmp %0,%1"
-                   :
-                   : "i"(IDLE_TASK_SEL), "i"(0x0)
-                   : "memory", "cc");
 
   while (true) {
   }

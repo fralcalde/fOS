@@ -1,9 +1,11 @@
 #include "vfs.h"
 #include "fs/ustar.h"
 #include "kassert.h"
+#include "keyboard.h"
 #include "mmu.h"
 #include "stdio.h"
 #include "string.h"
+#include "terminal.h"
 
 #define SEPARATOR '/'
 
@@ -14,13 +16,27 @@ void vfs_init() {
   mountpoints = mmu_kmalloc(MAX_MOUNTPOINTS * sizeof(mountpoint_t));
   memset(mountpoints, 0, MAX_MOUNTPOINTS * sizeof(mountpoint_t));
 
-  // Initialize first FS. Probably the ram disk.
-  strcpy(mountpoints->fs_type, "ustar");
-  memset(mountpoints->device, '\0', VFS_TYPE_LENGTH);
-  strcpy(mountpoints->mountpoint, "/");
-  mountpoints->operations = mmu_kmalloc(sizeof(fs_operations_t));
-  mountpoints->operations->open = &ustar_open;
-  mountpoints->operations->read = &ustar_read;
+  // Initialize devices
+  strcpy(mountpoints[MP_KEYB].mountpoint, MP_KEYB_PATH);
+  strcpy(mountpoints[MP_KEYB].fs_type, MP_KEYB_FSTYPE);
+  mountpoints[MP_KEYB].operations = mmu_kmalloc(sizeof(fs_operations_t));
+  mountpoints[MP_KEYB].operations->open = &keyboard_open;
+  mountpoints[MP_KEYB].operations->read = &keyboard_read;
+  mountpoints[MP_KEYB].operations->write = &keyboard_write;
+
+  strcpy(mountpoints[MP_TERMINAL].mountpoint, MP_TERMINAL_PATH);
+  strcpy(mountpoints[MP_TERMINAL].fs_type, MP_TERMINAL_FSTYPE);
+  mountpoints[MP_TERMINAL].operations = mmu_kmalloc(sizeof(fs_operations_t));
+  mountpoints[MP_TERMINAL].operations->open = &terminal_open;
+  mountpoints[MP_TERMINAL].operations->read = &terminal_read;
+  mountpoints[MP_TERMINAL].operations->write = &terminal_write_from_buf;
+
+  // Initialize first FS. Probably the ram disk. ("/")
+  strcpy(mountpoints[MP_INITRAMDISK].mountpoint, MP_INITRAMDISK_PATH);
+  strcpy(mountpoints[MP_INITRAMDISK].fs_type, MP_INITRAMDISK_FSTYPE);
+  mountpoints[MP_INITRAMDISK].operations = mmu_kmalloc(sizeof(fs_operations_t));
+  mountpoints[MP_INITRAMDISK].operations->open = &ustar_open;
+  mountpoints[MP_INITRAMDISK].operations->read = &ustar_read;
 
   // Initialize all vfs file_descriptors.
   memset(vfs_open_files, 0, MAX_OPENED_FILES * sizeof(file_descriptor_t));
@@ -70,7 +86,7 @@ size_t get_mountpoint_depth(mountpoint_t *m) {
 }
 
 char *get_specific_fs_path(mountpoint_t *mp, const char *abs_path) {
-  return strstr(abs_path, mp->mountpoint) + strlen(mp->mountpoint);
+  return strstr(abs_path, mp->mountpoint) + strlen(mp->mountpoint) + 1;
 }
 
 int open(const char *path, int flags, ...) {
@@ -78,6 +94,10 @@ int open(const char *path, int flags, ...) {
   size_t vfs_id = 0;
 
   kassert(mountpoint != NULL, "VFS: no mountpoint found");
+  kassert(mountpoint->operations != NULL,
+          "VFS: mountpoint with null 'operations' member");
+  kassert(mountpoint->operations->open != NULL,
+          "VFS: mountpoint with NULL function pointer for 'open'");
 
   char *rel_path = get_specific_fs_path(mountpoint, path);
 

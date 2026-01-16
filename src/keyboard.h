@@ -1,6 +1,7 @@
 #ifndef __KEYBOARD_H
 #define __KEYBOARD_H
 
+#include "types.h"
 #include <stdbool.h>
 #include <stdint.h>
 
@@ -307,5 +308,9 @@ char kb_read_buffer();
 void kb_process_scancode(uint8_t scancode);
 static void kb_process_modifiers(kscancode code);
 static char kb_get_printable_char(kb_event_t ev);
+
+int keyboard_open(const char *path_ignored, int flags, ...);
+size_t keyboard_read(int fd_ignored, char *buf, size_t nbytes);
+size_t keyboard_write(int fd_ignored, const void *buf, size_t nbytes);
 
 #endif // !__KEYBOARD_H
