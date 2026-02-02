@@ -10,8 +10,8 @@ TALLER System Programming - Arquitectura y Organizacion de Computadoras - FCEN
 #define __SCREEN_H__
 
 /* Definicion de la pantalla */
-#define VIDEO_FILS 50
-#define VIDEO_COLS 80
+#define VIDEO_FILS ROWS
+#define VIDEO_COLS COLS
 
 #include "colors.h"
 #include "defines.h"

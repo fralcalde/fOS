@@ -1,7 +1,9 @@
 #include "terminal.h"
 #include "defines.h"
+#include "shared.h"
 #include "stdio.h"
 #include "string.h"
+#include "tasks.h"
 #include "vfs.h"
 #include <stdbool.h>
 #include <stddef.h>
@@ -38,9 +40,26 @@ static inline uint16_t vga_entry(unsigned char uc, uint8_t color) {
   return (uint16_t)uc | (uint16_t)color << 8;
 }
 
+/* We want to reserve the first and last lines of the console for context
+ * info.
+ *
+ * The screen should look like follows:
+ *
+ * |----------------------|
+ * |_RESERVED_FOR_CONTEXT_|
+ * |                      |
+ * |                      |
+ * |                      |
+ * |                      |
+ * |                      |
+ * |_RESERVED_FOR_CONTEXT_|
+ * |----------------------|
+ *
+ */
+
 #define VGA_WIDTH COLS
-#define VGA_HEIGHT ROWS
-#define VGA_MEMORY VIDEO
+#define VGA_HEIGHT ROWS - 2
+#define VGA_MEMORY VIDEO + VGA_WIDTH
 
 size_t terminal_row;
 size_t terminal_column;
@@ -114,6 +133,8 @@ void terminal_scroll() {
          VGA_WIDTH * sizeof(uint16_t));
 }
 
+void terminal_clear() { terminal_initialize(); }
+
 //  _._     _,-'""`-._
 // (,-.`._,'(       |\`-/|
 //     `-.-' \ )-`( , o o)
@@ -129,6 +150,8 @@ void terminal_draw_cat() {
 }
 
 void terminal_init(void) {
+  // Clean the screen
+  memset((uint16_t *)VIDEO, 0, ROWS * COLS * sizeof(uint16_t));
   /* Initialize terminal interface */
   terminal_initialize();
 
@@ -140,13 +163,15 @@ void terminal_init(void) {
 // File system stuff
 // We do this so we can use the terminal as a mountpoint.
 int terminal_open(const char *ignored, int flags, ...) { return 0; }
+int terminal_close(int ignored) { return 0; }
 
-size_t terminal_read(int fd_ignored, char *buf, size_t nbytes) {
+size_t terminal_read(int fd_ignored, void *buf, size_t nbytes) {
   int read_bytes = 0;
 
   for (; read_bytes < nbytes && read_bytes < VGA_WIDTH * VGA_HEIGHT;
        read_bytes++) {
-    *(buf + read_bytes) = (char)(*(terminal_buffer + read_bytes) & 0xFF);
+    *(char *)(buf + read_bytes) =
+        (char)(*(terminal_buffer + read_bytes) & 0xFF);
   }
 
   return read_bytes;

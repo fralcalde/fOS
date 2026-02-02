@@ -7,6 +7,12 @@
 #define __NR_reboot 0
 #define __NR_mmap 1
 #define __NR_munmap 2
+#define __NR_open 3   // TODO:!
+#define __NR_read 4   // TODO:!
+#define __NR_write 5  // TODO:!
+#define __NR_close 6  // TODO:!
+#define __NR_execve 7 // TODO:!
+#define __NR_exit 8   // TODO:!
 
 extern int errno;
 

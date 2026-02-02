@@ -305,12 +305,14 @@ static const char kcode_to_shifted_char[] = {
 void kb_init(void);
 static void kb_write_buffer(kb_event_t ev);
 char kb_read_buffer();
-void kb_process_scancode(uint8_t scancode);
+char kb_process_scancode(uint8_t scancode);
+kscancode kb_get_kscancode(uint8_t scancode);
 static void kb_process_modifiers(kscancode code);
 static char kb_get_printable_char(kb_event_t ev);
 
 int keyboard_open(const char *path_ignored, int flags, ...);
-size_t keyboard_read(int fd_ignored, char *buf, size_t nbytes);
+int keyboard_close(int fd_ignored);
+size_t keyboard_read(int fd_ignored, void *buf, size_t nbytes);
 size_t keyboard_write(int fd_ignored, const void *buf, size_t nbytes);
 
 #endif // !__KEYBOARD_H

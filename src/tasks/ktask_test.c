@@ -41,7 +41,7 @@ void ktask_test() {
     printf("Keyb input: ");
     do {
       read(fd4, keyb_char, 1);
-      printf("%c", *keyb_char);
+      printf("%c", keyb_char);
       strcatc(keyb_data, *keyb_char);
     } while (*keyb_char != '\n');
 
@@ -51,6 +51,22 @@ void ktask_test() {
 
   mmu_kpffree((vaddr_t)keyb_data);
   mmu_kpffree((vaddr_t)keyb_char);
+
+  while (true) {
+  }
+}
+
+void ktask_test2() {
+  char *data = mmu_kmalloc(100);
+  for (size_t i = 0;; i++) {
+    if (i % 10000000 == 0) {
+      sprintf(data, "/dev/task%i/stdin", i);
+      printf("%s\n", data);
+    }
+  }
+
+  sprintf(data, "Algo de texto: %s", "jejeje");
+  printf("%s\n", data);
 
   while (true) {
   }

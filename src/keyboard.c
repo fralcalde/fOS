@@ -9,8 +9,10 @@
 #include "keyboard.h"
 #include "kassert.h"
 #include "mmu.h"
+#include "shared.h"
 #include "spinlock.h"
 #include "string.h" // memcpy
+#include "tasks.h"
 #include "terminal.h"
 
 // No idea what a good size is. For now let's go with 256.
@@ -233,9 +235,9 @@ char kb_read_buffer() {
   return chr;
 }
 
-void kb_process_scancode(uint8_t scancode) {
+char kb_process_scancode(uint8_t scancode) {
   kb_event_t event;
-  kscancode code = set1_mapping[scancode];
+  kscancode code = kb_get_kscancode(scancode);
 
   kb_process_modifiers(code);
 
@@ -249,12 +251,11 @@ void kb_process_scancode(uint8_t scancode) {
   if (c != '\0') {
     release(&spinlock);
   }
-  // release(&spinlock);
 
-  // if (c != '\0') {
-  //   terminal_putchar(c);
-  // }
+  return c;
 }
+
+kscancode kb_get_kscancode(uint8_t scancode) { return set1_mapping[scancode]; }
 
 static void kb_process_modifiers(kscancode code) {
   switch (code) {
@@ -315,18 +316,19 @@ static char kb_get_printable_char(kb_event_t ev) {
 // We don't keep track of "different keyboards".
 // Always return file descriptor 0.
 int keyboard_open(const char *path_ignored, int flags, ...) { return 0; }
+int keyboard_close(int fd_ignored) { return 0; }
 
-size_t keyboard_read(int fd_ignored, char *buf, size_t nbytes) {
+size_t keyboard_read(int fd_ignored, void *buf, size_t nbytes) {
   acquire(&spinlock);
   size_t i = 0;
 
   while (i < nbytes) {
     char c = kb_read_buffer();
-    *(buf + i) = c;
+    *(char *)(buf + i) = c;
     i++;
   }
 
-  *(buf + i) = '\0';
+  *(char *)(buf + i) = '\0';
   return i;
 }
 

@@ -33,15 +33,15 @@ extern uint32_t task_idle_code_start;
 
 #define MAX_TASKS (2 * 2)
 #define GDT_TSS_START 13
+#define TASKS_MAX_OPEN_FILES 16
 
 /**
  * Possible states for tasks
  */
 typedef enum {
-  TASK_SLOT_FREE,  // No task running in this slot
-  TASK_RUNNABLE,   // Task is marked for execution
-  TASK_PAUSED,     // Task is paused and should be skipped.
-  TASK_WAIT_STDIN, // Task is waiting for STDIN.
+  TASK_SLOT_FREE, // No task running in this slot
+  TASK_RUNNABLE,  // Task is marked for execution
+  TASK_PAUSED,    // Task is paused and should be skipped.
 } task_state_t;
 
 /* Interfaz gráfica del sistema */

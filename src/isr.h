@@ -39,7 +39,6 @@ void _isr89(); // syscall task ended
 void _isr90(); // syscall malloco
 void _isr91(); // syscall freeloco
 void _isr92(); // syscall topo
-void _isr93(); // syscall getchar
 void _isr98();
 
 void _isr128(); // Syscalls

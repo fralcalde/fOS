@@ -90,7 +90,6 @@ void idt_init() {
   IDT_ENTRY3(90);
   IDT_ENTRY3(91);
   IDT_ENTRY3(92);
-  IDT_ENTRY3(93);
   IDT_ENTRY3(98);
 
   IDT_ENTRY3(128);

@@ -97,9 +97,9 @@ void strcat(char *dst, const char *src) {
   uint32_t dst_len = strlen(dst);
   uint32_t src_len = strlen(src);
   char *dst_end = (dst + dst_len);
+  *(dst_end + src_len) = '\0';
 
   BYTE_COPY_FWD(dst_end, src, src_len);
-  *(dst_end + src_len) = '\0';
 }
 
 void strcatc(char *dst, char c) {
