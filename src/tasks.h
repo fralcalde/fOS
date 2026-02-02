@@ -14,6 +14,7 @@
 #include "defines.h"
 #include "gdt.h"
 #include "screen.h"
+#include "stdio.h"
 #include "task_defines.h"
 #include "tss.h"
 #include "types.h"
@@ -27,12 +28,15 @@ typedef struct task_block_t {
   task_state_t state;  // Should the scheduler run this task?
   byte *vspace_bitmap; // Page frame management bitmap
   size_t used_pages;   // Amount of used pages
-  char stdin;          // Standard input (keyboard)
+  // int task_mountpoint; // This task's VFS mountpoint
+  char *stdin;  // Standard input file descriptor (keyboard)
+  char *stdout; // Standard output file descriptor
+  int open_fds[TASKS_MAX_OPEN_FILES];
 } task_block_t;
 
 static task_block_t *task_blocks = (task_block_t *)TASK_BLOCKS_PAGE;
 
-// The task to send stdin to.
+// We can select tasks to see their execution by pressing <Tab>.
 static unused task_id_t selected_task = 0;
 
 size_t create_task(paddr_t addr);
@@ -46,6 +50,7 @@ void tasks_screen_update(void);
 void tasks_screen_draw(void);
 void tasks_input_process(uint8_t scancode);
 void tasks_tick(void);
+int tasks_get_current_task();
 
 void syscall_waitchar();
 char syscall_getchar();

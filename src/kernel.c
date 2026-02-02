@@ -45,11 +45,12 @@ void load_idt(void);
 void cmain() {
   kb_init();
   terminal_init();
-  printf("Kernel code: start: 0x%x, end: 0x%x\n", &_kernel_start_,
-         &_kernel_end_);
+  kprintf("Kernel code: start: 0x%x, end: 0x%x\n", &_kernel_start_,
+          &_kernel_end_);
   // NO MMU BEFORE THIS POINT!
   mmu_init();
   tss_init();
+  vfs_init();
   sched_init();
   tasks_init();
   idt_init();
@@ -70,9 +71,8 @@ void cmain() {
   // The steps needed are:
   // 	1. Initialize the VFS structures.
   // 	2. Update the driver's fs_start variable so it knows where to look for.
-  vfs_init();
   module_t *ramdisk_mod = get_module_by_type(RAMDISK);
-  printf("Initramfs loaded at: 0x%x\n", (void *)ramdisk_mod);
+  kprintf("Initramfs loaded at: 0x%x\n", (void *)ramdisk_mod);
   ustar_fs_init(ramdisk_mod->mod_start);
 
   load_initial_task();

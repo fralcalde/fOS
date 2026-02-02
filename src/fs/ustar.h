@@ -58,6 +58,8 @@ static size_t octascii2dec(char *str, size_t size);
 static bool is_zeroed_record(ustar_header_t *header);
 ustar_header_t *tar_file_lookup(const char *filename);
 int ustar_open(const char *filename, int flags, ...);
-size_t ustar_read(int file_descriptor, char *buf, size_t nbytes);
+int ustar_close(int file_descriptor);
+size_t ustar_read(int file_descriptor, void *buf, size_t nbytes);
+size_t ustar_write(int file_descriptor, const void *buf, size_t nbytes);
 
 #endif // !__USTAR_H__

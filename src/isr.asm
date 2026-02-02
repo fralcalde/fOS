@@ -28,11 +28,8 @@ extern page_fault_handler
 extern tasks_tick
 extern tasks_screen_update
 extern tasks_syscall_draw
-extern kb_process_scancode
 extern tasks_input_process
 extern syscall_topo
-extern syscall_waitchar
-extern syscall_getchar
 
 ;; MMU
 extern mmu_malloco
@@ -212,7 +209,7 @@ _isr33:
     ; 2. Leemos la tecla desde el teclado y la procesamos
     in al, 0x60
     push eax
-    call kb_process_scancode
+    call tasks_input_process
     add esp, 4
     popad
     iret
@@ -277,26 +274,6 @@ _isr92:
 	push eax ; task_block *tbs
 	call syscall_topo ; void syscall_topo(task_block *tbs)
 	add esp, 4
-	popad
-	iret
-
-global _isr93
-; Syscall getchar returns a char from keyboard input.
-_isr93:
-	pushad
-	call syscall_waitchar ; void syscall_waitchar()
-
-	; syscall waitchar pauses this task with state TASK_WAIT_STDIN.
-	; Jump far to another task until user presses a key.
-	call sched_next_task
-	mov word [sched_task_selector], ax
-	jmp far [sched_task_offset]
-
-	; When a user presses a key, the task will be marked TASK_RUNNABLE.
-	; The scheduler will eventually select this task again and this will be the
-	; return point.
-	call syscall_getchar ; eax = char syscall_getchar()
-	mov [esp + offset_EAX], eax ; pisar eax antiguo en la pila
 	popad
 	iret
 

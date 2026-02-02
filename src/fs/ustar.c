@@ -1,4 +1,5 @@
 #include "ustar.h"
+#include "../kassert.h"
 #include "../stdio.h"
 #include "../string.h"
 
@@ -21,7 +22,7 @@ size_t octascii2dec(char *str, size_t size) {
 ustar_header_t *tar_file_lookup(const char *filename) {
   char tar_filename[256];
   memset(tar_filename, '\0', 256);
-  int zero_counter;
+  int zero_counter = 0;
 
   ustar_header_t *current_record = (ustar_header_t *)fs_start;
 
@@ -70,7 +71,9 @@ int ustar_open(const char *filename, int flags, ...) {
   return (size_t)f_header;
 }
 
-size_t ustar_read(int file_descriptor, char *buf, size_t nbytes) {
+int ustar_close(int file_descriptor) { return 0; }
+
+size_t ustar_read(int file_descriptor, void *buf, size_t nbytes) {
   ustar_header_t *f_header = (ustar_header_t *)file_descriptor;
   size_t fsize = octascii2dec(f_header->file_size, 12);
 
@@ -84,4 +87,9 @@ size_t ustar_read(int file_descriptor, char *buf, size_t nbytes) {
   memcpy(buf, f_header + 1, nbytes);
 
   return nbytes;
+}
+
+size_t ustar_write(int file_descriptor, const void *buf, size_t nbytes) {
+  kassert(false, "USTAR: Writing is not supported.");
+  return 0;
 }

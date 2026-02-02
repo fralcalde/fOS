@@ -8,14 +8,18 @@
 #include "bitmap.h"
 #include "colors.h"
 #include "defines.h"
+#include "fs/ramfs.h"
 #include "kassert.h"
 #include "keyboard.h"
 #include "mmu.h"
 #include "sched.h"
 #include "screen.h"
 #include "shared.h"
+#include "stdio.h"
+#include "string.h"
 #include "task_defines.h"
 #include "tasks/ktask_test.h"
+#include "terminal.h"
 #include "tss.h"
 #include "types.h"
 
@@ -44,16 +48,29 @@ size_t create_kernel_task(paddr_t addr) {
   tss_tasks[task_id] = tss_create_kernel_task(addr);
   gdt[gdt_id] = tss_gdt_entry_for_task(&tss_tasks[task_id]);
 
+  char *task_path = mmu_kmalloc(VFS_PATH_LENGTH);
+
+  // Standard input
+  sprintf(task_path, "/dev/tasks/task%i/stdin", task_id);
+  int fd_stdin = open(task_path, 0);
+
+  // Standard output
+  sprintf(task_path, "/dev/tasks/task%i/stdout", task_id);
+  int fd_stdout = open(task_path, 0);
+
   // Task block
   tb->id = task_id;
   tb->selector = gdt_id << 3;
   tb->cr3 = tss_tasks[task_id].cr3;
   tb->state = TASK_PAUSED;
-  tb->vspace_bitmap = (byte *)TASK_BITMAP_VADDR;
-  tb->used_pages = 2;
-  tb->stdin = '\0';
+  tb->vspace_bitmap = NULL; // Not used by kernel
+  tb->used_pages = 0;       // TODO: See how many we use at task creation.
+  tb->open_fds[STDIN_FILENO] = fd_stdin;
+  tb->open_fds[STDOUT_FILENO] = fd_stdout;
 
   selected_task = task_id;
+
+  mmu_kpffree((vaddr_t)task_path);
   return task_id;
 }
 
@@ -90,7 +107,8 @@ size_t create_task(paddr_t addr) {
   tb->state = TASK_PAUSED;
   tb->vspace_bitmap = (byte *)TASK_BITMAP_VADDR;
   tb->used_pages = 2;
-  tb->stdin = '\0';
+  tb->stdin = mmu_kmalloc(PAGE_SIZE);
+  tb->stdout = mmu_kmalloc(PAGE_SIZE);
 
   selected_task = task_id;
   return task_id;
@@ -100,7 +118,7 @@ size_t end_task(task_id_t task_id) {
   size_t gdt_id;
   task_block_t *tb = &task_blocks[task_id];
 
-  // Free all used memory
+  // --- Free all used memory
   // mmu_free_all(tb->vspace_bitmap);
   byte *bmp = tb->vspace_bitmap;
   // The first page is the vspace bitmap, if we unmap it, then we can't read
@@ -116,6 +134,9 @@ size_t end_task(task_id_t task_id) {
 
   // We still need to free the page used for the vspace bitmap:
   mmu_pffree(current_task, (vaddr_t)tb->vspace_bitmap);
+
+  // TODO: Free used kernel memory (stdin, stdout).
+
   // --- Freed all used memory
 
   // Unset this task's gdt entry 'Present' bit.
@@ -134,11 +155,15 @@ size_t end_task(task_id_t task_id) {
  */
 void tasks_init(void) {
   size_t task_id;
+  // Initialize tasks' mountpoint
+  vfs_mount("ignored", "/dev/tasks", "ramfs");
   // Dibujamos la interfaz principal
   // tasks_screen_draw();
 
   // Creamos las tareas
   task_id = create_kernel_task((paddr_t)&ktask_test);
+  sched_enable_task(task_id);
+  task_id = create_kernel_task((paddr_t)&ktask_test2);
   sched_enable_task(task_id);
   // task_id = create_task(task_ash_code_start);
   // sched_enable_task(task_id);
@@ -208,15 +233,25 @@ void tasks_syscall_draw(ca *viewport) {
  * Actualiza la "interfaz" del sistema.
  */
 void tasks_screen_update(void) {
+  // Read standard output from the selected task
+  task_block_t *sel_tb = &task_blocks[selected_task];
+
+  if (sel_tb->state != TASK_SLOT_FREE) {
+    int stdout_fd = sel_tb->open_fds[STDOUT_FILENO];
+    char data[32] = {'\0'};
+    int bytes_read = read(stdout_fd, data, 32);
+    terminal_write(data, bytes_read);
+  }
+
   // Clock
   uint32_t ticks = ENVIRONMENT->tick_count;
-  print("Ticks:", 0, 49, C_FG_WHITE | C_BG_RED);
-  print_dec(ticks, 10, 8, 49, C_FG_WHITE | C_BG_RED);
+  print("Ticks:", 0, VIDEO_FILS - 1, C_FG_WHITE | C_BG_RED);
+  print_dec(ticks, 10, 8, VIDEO_FILS - 1, C_FG_WHITE | C_BG_RED);
 
-  print("Selected task: ", 20, 49, C_FG_WHITE | C_BG_RED);
-  print_dec(selected_task, 2, 35, 49, C_FG_WHITE | C_BG_RED);
+  print("Selected task: ", 20, VIDEO_FILS - 1, C_FG_WHITE | C_BG_RED);
+  print_dec(selected_task, 2, 35, VIDEO_FILS - 1, C_FG_WHITE | C_BG_RED);
 
-  switch (task_blocks[selected_task].state) {
+  switch (sel_tb->state) {
   case TASK_SLOT_FREE: /* Tarea 1A */
     print("TASK_SLOT_FREE", 20, 0, C_FG_WHITE | C_BG_BLACK);
     break;
@@ -226,8 +261,8 @@ void tasks_screen_update(void) {
   case TASK_PAUSED: /* Tarea 2A */
     print("TASK_PAUSED", 20, 0, C_FG_WHITE | C_BG_RED);
     break;
-  case TASK_WAIT_STDIN:
-    print("TASK_WAIT_STDIN", 20, 0, C_FG_WHITE | C_BG_RED);
+  default:
+    print("update tasks' state list pls", 20, 0, C_FG_WHITE | C_BG_RED);
   }
 }
 
@@ -247,27 +282,32 @@ void tasks_screen_draw(void) {
 void tasks_input_process(uint8_t scancode) {
   uint8_t *keyboard_state = (uint8_t *)&ENVIRONMENT->keyboard;
   task_block_t *sel_tb = &task_blocks[selected_task];
+  char input;
+
+  // Update shared structure: keyboard state (Old AyOC's method.)
+  // I keep it since it is also useful for real-time things like PONG.
+  // Instead of reading input from the file interface, PONG checks the shared
+  // state each frame...
   keyboard_state[scancode & 0x7F] = (scancode & 0x80) == 0;
 
   // If user presses 'Tab' select next task
-  if (scancode == 0x0f) {
+  if (kb_get_kscancode(scancode) == KEY_TAB) {
     selected_task = (selected_task + 1) % MAX_TASKS;
+    terminal_clear();
     return;
   }
 
-  // Send key press to selected task if it is waiting for it and unpause it.
-  if (sel_tb->state == TASK_WAIT_STDIN) {
-    // sel_tb->stdin = kbgetc(scancode);
-    sel_tb->state = TASK_RUNNABLE;
+  if (sel_tb->state != TASK_SLOT_FREE) {
+    // Send input to keyboard driver
+    input = kb_process_scancode(scancode);
+    // Send input to selected task's stdin
+    if (input != '\0') {
+      write(sel_tb->open_fds[STDIN_FILENO], &input, 1);
+    }
   }
-}
 
-void syscall_waitchar() {
-  task_block_t *current_tb = &task_blocks[current_task];
-  current_tb->state = TASK_WAIT_STDIN;
+  tasks_screen_update();
 }
-
-char syscall_getchar() { return kb_read_buffer(); }
 
 /**
  * Actualiza las estructuras compartidas a las tareas al ocurrir un tick del
@@ -277,3 +317,5 @@ void tasks_tick(void) {
   ENVIRONMENT->tick_count++;
   ENVIRONMENT->task_id = current_task;
 }
+
+int tasks_get_current_task() { return current_task; }

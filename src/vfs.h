@@ -8,16 +8,21 @@
 #define MAX_MOUNTPOINTS 32
 #define MAX_OPENED_FILES 64
 
+// Seek modes
+#define SEEK_SET 0 // Set 'current' to 'offset'.
+#define SEEK_CUR 1 // Add 'offset' and 'current'.
+#define SEEK_END 2 // Set 'current' to 'offset' from 'end'.
+
 // Pre-defined mountpoints:
 // 		Mountpoint for keyboard.
 #define MP_KEYB 0
 #define MP_KEYB_PATH "/dev/keyboard"
-#define MP_KEYB_FSTYPE "device"
+#define MP_KEYB_FSTYPE "keyboard"
 
 // 		Mountpoint for terminal.
 #define MP_TERMINAL 1
 #define MP_TERMINAL_PATH "/dev/terminal"
-#define MP_TERMINAL_FSTYPE "device"
+#define MP_TERMINAL_FSTYPE "terminal"
 
 // 		Mountpoint for the initial ramdisk.
 #define MP_INITRAMDISK 2
@@ -34,8 +39,9 @@ typedef enum {
 typedef struct {
   int (*open)(const char *path, int flags, ...);
   int (*close)(int file_desriptor);
-  size_t (*read)(int file_descriptor, char *read_buffer, size_t nbytes);
+  size_t (*read)(int file_descriptor, void *read_buffer, size_t nbytes);
   size_t (*write)(int file_descriptor, const void *write_buffer, size_t nbytes);
+  int (*lseek)(int file_descriptor, int offset, int whence);
 } fs_operations_t;
 
 typedef struct {
@@ -49,10 +55,9 @@ typedef struct {
   // USED file descriptor?
   // FREE file descriptor?
   vfs_fd_status status;
-  // File system specific identification.
-  int fs_file_id;
+  int fs_file_id; // File system specific identification.
   mountpoint_t *mountpoint;
-  char *filename;
+  char filename[VFS_PATH_LENGTH];
   size_t buf_read_pos;
   size_t buf_write_pos;
   size_t file_size;
@@ -69,5 +74,6 @@ int open(const char *path, int flags, ...);
 int close(size_t vfs_fd_id);
 int read(size_t vfs_fd_id, void *buf, size_t nbytes);
 int write(size_t vfs_fd_id, void *buf, size_t nbytes);
+int lseek(size_t vfs_fd_id, int offset, int whence);
 
 #endif // !__VFS_H

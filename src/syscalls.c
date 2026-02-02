@@ -10,6 +10,10 @@ long syscall_handler(long sysc_nr, long arg1, long arg2, long arg3, long arg4,
   long __res = 0;
 
   switch (sysc_nr) {
+  case __NR_reboot:
+    kassert(false, "Syscall: reboot not supported yet. Crazy I know.");
+    break;
+
     // syscall mmap
     // 	void *mmap(void addr[length], size_t length, int prot, int
     // 	flags, int fd, off_t offset);

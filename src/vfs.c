@@ -1,4 +1,5 @@
 #include "vfs.h"
+#include "fs/ramfs.h"
 #include "fs/ustar.h"
 #include "kassert.h"
 #include "keyboard.h"
@@ -17,43 +18,82 @@ void vfs_init() {
   memset(mountpoints, 0, MAX_MOUNTPOINTS * sizeof(mountpoint_t));
 
   // Initialize devices
-  strcpy(mountpoints[MP_KEYB].mountpoint, MP_KEYB_PATH);
-  strcpy(mountpoints[MP_KEYB].fs_type, MP_KEYB_FSTYPE);
-  mountpoints[MP_KEYB].operations = mmu_kmalloc(sizeof(fs_operations_t));
-  mountpoints[MP_KEYB].operations->open = &keyboard_open;
-  mountpoints[MP_KEYB].operations->read = &keyboard_read;
-  mountpoints[MP_KEYB].operations->write = &keyboard_write;
+  vfs_mount("ignored", MP_KEYB_PATH, MP_KEYB_FSTYPE);
+  // strcpy(mountpoints[MP_KEYB].mountpoint, MP_KEYB_PATH);
+  // strcpy(mountpoints[MP_KEYB].fs_type, MP_KEYB_FSTYPE);
+  // mountpoints[MP_KEYB].operations = mmu_kmalloc(sizeof(fs_operations_t));
+  // mountpoints[MP_KEYB].operations->open = &keyboard_open;
+  // mountpoints[MP_KEYB].operations->read = &keyboard_read;
+  // mountpoints[MP_KEYB].operations->write = &keyboard_write;
 
-  strcpy(mountpoints[MP_TERMINAL].mountpoint, MP_TERMINAL_PATH);
-  strcpy(mountpoints[MP_TERMINAL].fs_type, MP_TERMINAL_FSTYPE);
-  mountpoints[MP_TERMINAL].operations = mmu_kmalloc(sizeof(fs_operations_t));
-  mountpoints[MP_TERMINAL].operations->open = &terminal_open;
-  mountpoints[MP_TERMINAL].operations->read = &terminal_read;
-  mountpoints[MP_TERMINAL].operations->write = &terminal_write_from_buf;
+  vfs_mount("ignored", MP_TERMINAL_PATH, MP_TERMINAL_FSTYPE);
+  // strcpy(mountpoints[MP_TERMINAL].mountpoint, MP_TERMINAL_PATH);
+  // strcpy(mountpoints[MP_TERMINAL].fs_type, MP_TERMINAL_FSTYPE);
+  // mountpoints[MP_TERMINAL].operations = mmu_kmalloc(sizeof(fs_operations_t));
+  // mountpoints[MP_TERMINAL].operations->open = &terminal_open;
+  // mountpoints[MP_TERMINAL].operations->read = &terminal_read;
+  // mountpoints[MP_TERMINAL].operations->write = &terminal_write_from_buf;
 
   // Initialize first FS. Probably the ram disk. ("/")
-  strcpy(mountpoints[MP_INITRAMDISK].mountpoint, MP_INITRAMDISK_PATH);
-  strcpy(mountpoints[MP_INITRAMDISK].fs_type, MP_INITRAMDISK_FSTYPE);
-  mountpoints[MP_INITRAMDISK].operations = mmu_kmalloc(sizeof(fs_operations_t));
-  mountpoints[MP_INITRAMDISK].operations->open = &ustar_open;
-  mountpoints[MP_INITRAMDISK].operations->read = &ustar_read;
+  vfs_mount("ignored", MP_INITRAMDISK_PATH, MP_INITRAMDISK_FSTYPE);
+  // strcpy(mountpoints[MP_INITRAMDISK].mountpoint, MP_INITRAMDISK_PATH);
+  // strcpy(mountpoints[MP_INITRAMDISK].fs_type, MP_INITRAMDISK_FSTYPE);
+  // mountpoints[MP_INITRAMDISK].operations =
+  // mmu_kmalloc(sizeof(fs_operations_t));
+  // mountpoints[MP_INITRAMDISK].operations->open = &ustar_open;
+  // mountpoints[MP_INITRAMDISK].operations->read = &ustar_read;
 
   // Initialize all vfs file_descriptors.
   memset(vfs_open_files, 0, MAX_OPENED_FILES * sizeof(file_descriptor_t));
 }
 
 int vfs_mount(char *device, char *target, char *fs_type) {
-  mountpoint_t *mountpoint = mmu_kmalloc(sizeof(mountpoint_t));
-  if (mountpoint == NULL) {
-    return -1;
+  size_t i = 0;
+  while (i < MAX_MOUNTPOINTS) {
+    if ((mountpoints[i]).mountpoint[0] == '\0') {
+      break;
+    }
+    i++;
   }
 
-  strcpy(mountpoint->device, device);
-  strcpy(mountpoint->mountpoint, target);
-  strcpy(mountpoint->fs_type, fs_type);
-  mountpoint->operations = NULL;
+  if (i >= MAX_MOUNTPOINTS) {
+    return ERROR;
+  }
 
-  return 0;
+  strcpy(mountpoints[i].mountpoint, target);
+  strcpy(mountpoints[i].fs_type, fs_type);
+  strcpy(mountpoints[i].device, device);
+  mountpoints[i].operations = mmu_kmalloc(sizeof(fs_operations_t));
+
+  if (strcmp(fs_type, "ramfs")) {
+    mountpoints[i].operations->open = &ramfs_open;
+    mountpoints[i].operations->read = &ramfs_read;
+    mountpoints[i].operations->write = &ramfs_write;
+    mountpoints[i].operations->close = &ramfs_close;
+  }
+
+  if (strcmp(fs_type, "ustar")) {
+    mountpoints[i].operations->open = &ustar_open;
+    mountpoints[i].operations->read = &ustar_read;
+    mountpoints[i].operations->write = &ustar_write;
+    mountpoints[i].operations->close = &ustar_close;
+  }
+
+  if (strcmp(fs_type, "keyboard")) {
+    mountpoints[i].operations->open = &keyboard_open;
+    mountpoints[i].operations->read = &keyboard_read;
+    mountpoints[i].operations->write = &keyboard_write;
+    mountpoints[i].operations->close = &keyboard_close;
+  }
+
+  if (strcmp(fs_type, "terminal")) {
+    mountpoints[i].operations->open = &terminal_open;
+    mountpoints[i].operations->read = &terminal_read;
+    mountpoints[i].operations->write = &terminal_write_from_buf;
+    mountpoints[i].operations->close = &terminal_close;
+  }
+
+  return i;
 }
 
 int vfs_umount(char *device, char *target) {
@@ -62,7 +102,7 @@ int vfs_umount(char *device, char *target) {
 }
 
 mountpoint_t *get_mountpoint(const char *path) {
-  kassert(path[0] == SEPARATOR, "No relative paths yet!");
+  kassert(path[0] == SEPARATOR, "VFS: No relative paths yet!");
 
   mountpoint_t *deepest_mountpoint = NULL;
   size_t longest = 0;
@@ -115,12 +155,13 @@ int open(const char *path, int flags, ...) {
       .status = USED,
       .fs_file_id = fs_specific_id,
       .mountpoint = mountpoint,
-      .filename = (char *)path,
       .buf_read_pos = 0,
       .buf_write_pos = 0,
       .file_size = 0,
       .file_buffer = 0,
   };
+
+  strcpy(vfs_open_files[vfs_id].filename, path);
 
   return vfs_id;
 }
@@ -182,4 +223,15 @@ int write(size_t vfs_fd_id, void *buf, size_t nbytes) {
   }
 
   return bytes_written;
+}
+
+int lseek(size_t vfs_fd_id, int offset, int whence) {
+  file_descriptor_t *vfs_fd = &vfs_open_files[vfs_fd_id];
+  int res_offset = 0;
+
+  mountpoint_t *mp = vfs_fd->mountpoint;
+  int fs_specific_id = vfs_fd->fs_file_id;
+  res_offset = mp->operations->lseek(fs_specific_id, offset, whence);
+
+  return res_offset;
 }
