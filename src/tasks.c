@@ -19,6 +19,7 @@
 #include "string.h"
 #include "task_defines.h"
 #include "tasks/ktask_test.h"
+#include "tasks/utask_test.h"
 #include "terminal.h"
 #include "tss.h"
 #include "types.h"
@@ -49,11 +50,9 @@ size_t create_kernel_task(paddr_t addr) {
   gdt[gdt_id] = tss_gdt_entry_for_task(&tss_tasks[task_id]);
 
   char *task_path = mmu_kmalloc(VFS_PATH_LENGTH);
-
   // Standard input
   sprintf(task_path, "/dev/tasks/task%i/stdin", task_id);
   int fd_stdin = open(task_path, 0);
-
   // Standard output
   sprintf(task_path, "/dev/tasks/task%i/stdout", task_id);
   int fd_stdout = open(task_path, 0);
@@ -100,6 +99,14 @@ size_t create_task(paddr_t addr) {
   tss_tasks[task_id] = tss_create_user_task(addr);
   gdt[gdt_id] = tss_gdt_entry_for_task(&tss_tasks[task_id]);
 
+  char *task_path = mmu_kmalloc(VFS_PATH_LENGTH);
+  // Standard input
+  sprintf(task_path, "/dev/tasks/task%i/stdin", task_id);
+  int fd_stdin = open(task_path, 0);
+  // Standard output
+  sprintf(task_path, "/dev/tasks/task%i/stdout", task_id);
+  int fd_stdout = open(task_path, 0);
+
   // Task block
   tb->id = task_id;
   tb->selector = gdt_id << 3;
@@ -107,8 +114,8 @@ size_t create_task(paddr_t addr) {
   tb->state = TASK_PAUSED;
   tb->vspace_bitmap = (byte *)TASK_BITMAP_VADDR;
   tb->used_pages = 2;
-  tb->stdin = mmu_kmalloc(PAGE_SIZE);
-  tb->stdout = mmu_kmalloc(PAGE_SIZE);
+  tb->open_fds[STDIN_FILENO] = fd_stdin;
+  tb->open_fds[STDOUT_FILENO] = fd_stdout;
 
   selected_task = task_id;
   return task_id;
@@ -154,7 +161,7 @@ size_t end_task(task_id_t task_id) {
  * Inicializa el sistema de manejo de tareas
  */
 void tasks_init(void) {
-  size_t task_id;
+  size_t task_id = 0;
   // Initialize tasks' mountpoint
   vfs_mount("ignored", "/dev/tasks", "ramfs");
   // Dibujamos la interfaz principal
@@ -164,6 +171,8 @@ void tasks_init(void) {
   task_id = create_kernel_task((paddr_t)&ktask_test);
   sched_enable_task(task_id);
   task_id = create_kernel_task((paddr_t)&ktask_test2);
+  sched_enable_task(task_id);
+  task_id = create_task((paddr_t)&utask_test);
   sched_enable_task(task_id);
   // task_id = create_task(task_ash_code_start);
   // sched_enable_task(task_id);

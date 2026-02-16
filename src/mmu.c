@@ -106,6 +106,12 @@ paddr_t mmu_init_kernel_dir(void) {
   return KERNEL_PAGE_DIR;
 }
 
+void map_kernel(pd_entry_t *tpd) {
+  for (uint32_t i = 0; i < USER_FREE_PAGES_START / PAGE_SIZE; i++) {
+    mmu_map_page((uint32_t)tpd, i * PAGE_SIZE, i * PAGE_SIZE, MMU_P);
+  }
+}
+
 /**
  * mmu_init_task_dir inicializa las estructuras de paginación vinculadas a una
  * tarea cuyo código se encuentra en la dirección phy_start
@@ -122,12 +128,11 @@ paddr_t mmu_init_task_dir(paddr_t phy_start) {
 
   // Mapeamos el area de kernel para esta tarea.
   // Identity mapping. 0x0 -> 0x3FFFFF
-  for (uint32_t i = 0; i < 1024; i++) {
-    mmu_map_page((uint32_t)tpd, i * PAGE_SIZE, i * PAGE_SIZE, MMU_P);
-  }
+  map_kernel(tpd);
 
   // Mapeo e inicializo el virtual space bitmap
   paddr_t vspace_bm = (paddr_t)mmu_kpfalloc(1);
+  zero_page(vspace_bm);
   mmu_map_page((uint32_t)tpd, TASK_BITMAP_VADDR, vspace_bm, MMU_P | MMU_W);
   mmu_init_task_bitmap((byte *)vspace_bm);
 
@@ -206,7 +211,7 @@ void mmu_map_page(uint32_t cr3, vaddr_t virt, paddr_t phy, uint32_t attrs) {
 
     // Y limpiamos posible basura para poder definir
     // la page table
-    zero_page(pde.pt);
+    zero_page(MMU_ENTRY_PADDR(pde.pt));
   }
 
   // Si se pidió una página con permisos Nivel 3

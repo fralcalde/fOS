@@ -28,9 +28,6 @@ typedef struct task_block_t {
   task_state_t state;  // Should the scheduler run this task?
   byte *vspace_bitmap; // Page frame management bitmap
   size_t used_pages;   // Amount of used pages
-  // int task_mountpoint; // This task's VFS mountpoint
-  char *stdin;  // Standard input file descriptor (keyboard)
-  char *stdout; // Standard output file descriptor
   int open_fds[TASKS_MAX_OPEN_FILES];
 } task_block_t;
 
