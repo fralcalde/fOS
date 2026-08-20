@@ -11,7 +11,7 @@ SRC_OBJ=kernel.o gdt.o screen.o idt.o isr.o pic.o keyboard.o mmu.o tss.o \
 				sched.o tasks.o bitmap.o terminal.o string.o stdio.o arith64.o \
 				spinlock.o errno.o syscalls.o idle.o vfs.o fs/ustar.o modules.o \
 				tasks/ktask_test.o fs/ramfs.o tasks/utask_test.o
-TASK_OBJ=shell/ash.o
+TASK_OBJ=src/tasks/utask_test.o #src/shell/ash.o
 OBJ=$(SRC_OBJ:%=src/%) #$(TASK_OBJ:%=src/tareas/%)
 
 TARGET=fOS.elf
@@ -47,10 +47,14 @@ QUIET = @
 
 all:  clean tasks image
 
-tasks:
-	echo 'Tasks - Compile into statically linked ELF...'
-	echo $(TASK_OBJ)
+src/tasks/%.o: src/tasks/%.c
 	$(CC) $(CFLAGS) -c $< -o $@
+
+utasks: $(TASK_OBJ)
+	echo 'Tasks - Compile into statically linked ELF32s...'
+	echo $(TASK_OBJ)
+	#$(CC) $(CFLAGS) -c $< -o $@
+
 
 %.o: %.c
 	$(CC) $(CFLAGS) -c $< -o $@
@@ -61,10 +65,13 @@ tasks:
 fOS.elf: $(BOOT_OBJ) $(OBJ)
 	$(LD) $(LDFLAGS) $(BOOT_OBJ) $(OBJ) -o $(TARGET_DIR)/$(TARGET)
 
-fOS.bin: fOS.elf initramfs.tar
+fOS.bin: fOS.elf initramfs.tar utasks
+	echo 'Creating bootable image'
+	echo 'Preparing GRUB'
 	mkdir -p $(TARGET_DIR)/isodir/boot/grub
-	cp $(TARGET_DIR)/fOS.elf $(TARGET_DIR)/isodir/boot/fOS.elf
 	cp src/bootloader/multiboot2/grub.cfg $(TARGET_DIR)/isodir/boot/grub/grub.cfg
+	echo 'Moving kernel into image'
+	cp $(TARGET_DIR)/fOS.elf $(TARGET_DIR)/isodir/boot/fOS.elf
 	grub-mkrescue -o $(TARGET_DIR)/$(TARGET_BIN) $(TARGET_DIR)/isodir/
 
 fOS: qemu
@@ -81,6 +88,8 @@ catedra:
 
 initramfs.tar:
 	mkdir -p $(TARGET_DIR)/isodir
+	echo 'Moving task ELF32s into image'
+	cp src/tasks/*.o initramfs/
 	tar -cvf $(TARGET_DIR)/isodir/$@ initramfs/*
 
 seed:
