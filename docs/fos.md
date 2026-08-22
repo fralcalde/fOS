@@ -7,7 +7,7 @@ passion learning project.
 ## High level information
 
 The kernel follows the Multiboot2 specification, so it can be booted by
-bootloaders like GRUB. Just after booting the `cmain` function from
+bootloaders like GRUB. Just after booting, the `cmain` function from
 `kernel.c` file is called. This is the entry point.
 
 After booting the kernel initializes:
