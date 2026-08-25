@@ -2,12 +2,11 @@
 
 ## Description
 
-The memory management unit mantains all the paging structures and provides an
-interface to tasks for requesting and freeing memory resources.
+The memory management unit (MMU) maintains all the paging structures and provides
+an interface for requesting and freeing memory resources.
 
-In short, the mmu (memory management unit) orchestrates two static bitmaps and
-a bitmap for each running task. Each of these bitmaps controls which pages are
-free and which are used.
+The MMU orchestrates two static bitmaps and a bitmap for each running task.
+Each of these bitmaps controls which pages are free and which are used.
 
 The two static bitmaps represent kernel space and user space each, and the
 bitmap for each task represents virtual space pages.
