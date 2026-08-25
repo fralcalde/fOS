@@ -4,13 +4,28 @@ fOS is a multi-task 32 bit kernel for the i386 architecture. It is not supposed
 to be a fully working OS, nor the best designed, nor the fastest. It is a
 passion learning project.
 
-## High level information
+## Features
+
+The kernel has the following note-worthy features:
+
+- A memory management unit ([MMU](mmu.md)) capable of re-using freed memory pages.
+- A task block that tracks task state, used memory and opened files.
+- A virtual file system ([VFS](vfs.md)) and two simple file systems implemented.
+- A keyboard driver that uses the VFS to write input data.
+- A terminal driver that uses the VFS to read output data.
+- Spinlocks.
+- A syscall pipeline that uses only one interrupt vector (0x80) for all
+syscalls.
+- Follows the Multiboot2 standard. This means it can be booted by bootloaders
+like GRUB.
+
+## Boot
 
 The kernel follows the Multiboot2 specification, so it can be booted by
-bootloaders like GRUB. Just after booting the `cmain` function from
+bootloaders like GRUB. Just after booting, the `cmain` function from
 `kernel.c` file is called. This is the entry point.
 
-After booting the kernel initializes:
+At this point, the kernel initializes:
 
 1. Keyboard driver.
 2. Terminal driver.

@@ -33,7 +33,7 @@ long syscall_handler(long sysc_nr, long arg1, long arg2, long arg3, long arg4,
     __res = (long)mmu_pfalloc(current_task, needed_pages);
     break;
 
-    // syscall mumap
+    // syscall munmap
     // 	int munmap(void addr[length], size_t length);
     // arg1: void addr[length]
     // arg2: size_t length
@@ -42,7 +42,7 @@ long syscall_handler(long sysc_nr, long arg1, long arg2, long arg3, long arg4,
     break;
 
   default:
-    kassert(false, "unrecognized syscall number. how did this even happen? "
+    kassert(false, "Unrecognized syscall number. how did this even happen? "
                    "Please! I NEED TO KNOW!!!");
   }
 
