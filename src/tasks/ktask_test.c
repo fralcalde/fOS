@@ -5,14 +5,14 @@
 #include "../vfs.h"
 #include <stdbool.h>
 
-void ktask_test() {
+void ktask_file_test() {
   // File testing!!
 
   // Reading file from initramdisk.
   char *data = mmu_kmalloc(32);
   memset(data, '\0', 32);
   int fd = open("/initramdisk/initramfs/lorem-ipsum", 0);
-  read(fd, data, 32);
+  read(fd, data, 31);
   printf(
       "Reading 32 bytes from file /initramdisk/initramfs/lorem-ipsum: \n%s\n",
       data);
