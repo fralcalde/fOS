@@ -88,8 +88,8 @@ catedra:
 
 initramfs.tar:
 	mkdir -p $(TARGET_DIR)/isodir
-	echo 'Moving task ELF32s into image'
-	cp src/tasks/*.o initramfs/
+	#echo 'Moving task ELF32s into image'
+	#cp src/tasks/*.o initramfs/
 	tar -cvf $(TARGET_DIR)/isodir/$@ initramfs/*
 
 seed:

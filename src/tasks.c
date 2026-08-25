@@ -170,10 +170,10 @@ void tasks_init(void) {
   // Creamos las tareas
   task_id = create_kernel_task((paddr_t)&ktask_file_test);
   sched_enable_task(task_id);
-  task_id = create_kernel_task((paddr_t)&ktask_test2);
-  sched_enable_task(task_id);
-  task_id = create_task((paddr_t)&utask_test);
-  sched_enable_task(task_id);
+  // task_id = create_kernel_task((paddr_t)&ktask_test2);
+  // sched_enable_task(task_id);
+  // task_id = create_task((paddr_t)&utask_test);
+  // sched_enable_task(task_id);
   // task_id = create_task(task_ash_code_start);
   // sched_enable_task(task_id);
   // task_id = create_task(TASK_A_CODE_START);
