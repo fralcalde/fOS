@@ -81,7 +81,7 @@ catedra:
 
 initramfs.tar:
 	mkdir -p $(TARGET_DIR)/isodir
-	tar -cvf $(TARGET_DIR)/isodir/$@ initramfs/*
+	tar --format=ustar --verbose --create --file $(TARGET_DIR)/isodir/$@ initramfs/*
 
 seed:
 	RNG=$$(head -c 32 /dev/urandom | shasum -a 256 | cut -c1-16);\

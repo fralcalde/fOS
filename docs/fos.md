@@ -19,6 +19,11 @@ syscalls.
 - Follows the Multiboot2 standard. This means it can be booted by bootloaders
 like GRUB.
 
+### Incomplete features
+
+- A program loader capable of starting user tasks from ELF.
+- A shell with simple commands like echo and running programs.
+
 ## Boot
 
 The kernel follows the Multiboot2 specification, so it can be booted by
