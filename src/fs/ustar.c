@@ -47,7 +47,16 @@ ustar_header_t *tar_file_lookup(const char *filename) {
     }
 
     uint32_t current_file_size = octascii2dec(current_record->file_size, 12);
-    current_record += sizeof(ustar_header_t) + current_file_size;
+    size_t offset =
+        current_file_size + (BLOCKSIZE - current_file_size % BLOCKSIZE);
+
+    // C's pointer arithmetic EFFED ME here. We want to search for the next file
+    // in 'current_file_size' bytes. NOT IN 'current_file_size' ustar headers.
+    // First we skip the header:
+    current_record += 1;
+    // Second we skip the WHOLE file data plus whatever is the reminder of the
+    // block size. For historical reasons.
+    current_record = (ustar_header_t *)((size_t)current_record + offset);
   }
 
   // If we exited the lookup here, it means we didn't find the file.

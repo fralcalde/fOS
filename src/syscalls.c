@@ -41,6 +41,8 @@ long syscall_handler(long sysc_nr, long arg1, long arg2, long arg3, long arg4,
     mmu_pffree(current_task, (vaddr_t)arg1);
     break;
 
+    // And MANY MORE SYSCALLS. IF I had them...
+
   default:
     kassert(false, "Unrecognized syscall number. how did this even happen? "
                    "Please! I NEED TO KNOW!!!");

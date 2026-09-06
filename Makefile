@@ -88,9 +88,9 @@ catedra:
 
 initramfs.tar:
 	mkdir -p $(TARGET_DIR)/isodir
-	#echo 'Moving task ELF32s into image'
-	#cp src/tasks/*.o initramfs/
-	tar -cvf $(TARGET_DIR)/isodir/$@ initramfs/*
+	echo 'Moving task ELF32s into image'
+	cp src/tasks/*.o initramfs/
+	tar --format=ustar --verbose --create --file $(TARGET_DIR)/isodir/$@ initramfs/*
 
 seed:
 	RNG=$$(head -c 32 /dev/urandom | shasum -a 256 | cut -c1-16);\

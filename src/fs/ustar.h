@@ -31,6 +31,9 @@
 #define FIFOTYPE '6' /* FIFO special. */
 #define CONTTYPE '7' /* Reserved. */
 
+// The size of blocks written by the tape writer
+#define BLOCKSIZE 512
+
 // Error
 #define EFILENOTFOUND -1
 

@@ -36,6 +36,8 @@ typedef enum {
   USED,
 } vfs_fd_status;
 
+// Pointers to the functions that handle each operation.
+// This struct should be different for each "file format".
 typedef struct {
   int (*open)(const char *path, int flags, ...);
   int (*close)(int file_desriptor);
@@ -44,6 +46,7 @@ typedef struct {
   int (*lseek)(int file_descriptor, int offset, int whence);
 } fs_operations_t;
 
+// Mountpoints.
 typedef struct {
   char fs_type[VFS_TYPE_LENGTH];
   char device[VFS_PATH_LENGTH]; // Never used... Maybe some day :)
@@ -51,6 +54,7 @@ typedef struct {
   fs_operations_t *operations;
 } mountpoint_t;
 
+// File descriptors.
 typedef struct {
   // USED file descriptor?
   // FREE file descriptor?
