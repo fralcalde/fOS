@@ -11,6 +11,7 @@
 #include "fs/ramfs.h"
 #include "kassert.h"
 #include "keyboard.h"
+#include "ktasks/ktask_test.h"
 #include "mmu.h"
 #include "sched.h"
 #include "screen.h"
@@ -18,11 +19,10 @@
 #include "stdio.h"
 #include "string.h"
 #include "task_defines.h"
-#include "tasks/ktask_test.h"
-#include "tasks/utask_test.h"
 #include "terminal.h"
 #include "tss.h"
 #include "types.h"
+#include "utasks/utask_test.h"
 
 void tasks_screen_draw();
 
@@ -168,7 +168,7 @@ void tasks_init(void) {
   // tasks_screen_draw();
 
   // Creamos las tareas
-  task_id = create_kernel_task((paddr_t)&ktask_file_test);
+  task_id = create_kernel_task((paddr_t)&ktask_elf_test);
   sched_enable_task(task_id);
   // task_id = create_kernel_task((paddr_t)&ktask_test2);
   // sched_enable_task(task_id);

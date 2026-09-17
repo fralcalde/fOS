@@ -10,9 +10,10 @@ BOOT_OBJ=src/bootloader/multiboot2/boot.o src/bootloader/multiboot2/multiboot2.o
 SRC_OBJ=kernel.o gdt.o screen.o idt.o isr.o pic.o keyboard.o mmu.o tss.o \
 				sched.o tasks.o bitmap.o terminal.o string.o stdio.o arith64.o \
 				spinlock.o errno.o syscalls.o idle.o vfs.o fs/ustar.o modules.o \
-				tasks/ktask_test.o fs/ramfs.o tasks/utask_test.o
-TASK_OBJ=src/tasks/utask_test.o #src/shell/ash.o
-OBJ=$(SRC_OBJ:%=src/%) #$(TASK_OBJ:%=src/tareas/%)
+				ktasks/ktask_test.o fs/ramfs.o
+UTASK_OBJ=src/utasks/utask_test.elf #src/shell/ash.o
+UTASK_LB=src/stdio.o src/string.o src/screen.o
+OBJ=$(SRC_OBJ:%=src/%)
 
 TARGET=fOS.elf
 TARGET_BIN=fOS.bin
@@ -23,6 +24,7 @@ CROSSCOMP=crosscompiler/i386/bin
 CFLAGS=-Wall -Wextra -pedantic -std=c99 -Og -ggdb \
   -m32 -march=i386 -ffreestanding -fno-pie -fno-zero-initialized-in-bss \
 	-fno-stack-protector
+UTASKFLAGS=-static $(CFLAGS)
 CC=$(CROSSCOMP)/i386-unknown-elf-cc
 
 NASM=nasm
@@ -43,18 +45,21 @@ QEMU_ARGS=-s -S -daemonize -pidfile $(PIDFILE) -machine pc
 
 QUIET = @
 
-.PHONY=clean all image tasks
+.PHONY=clean all
 
-all:  clean tasks image
+all:  clean fOS
 
-src/tasks/%.o: src/tasks/%.c
-	$(CC) $(CFLAGS) -c $< -o $@
+src/utasks/%.o: src/utasks/%.c
+	$(CC) $(UTASKFLAGS) -c $< -o $@
 
-utasks: $(TASK_OBJ)
-	echo 'Tasks - Compile into statically linked ELF32s...'
-	echo $(TASK_OBJ)
-	#$(CC) $(CFLAGS) -c $< -o $@
+src/utasks/%.elf: src/utasks/%.o
+	$(LD) -g $(UTASK_LB) $< -o $@
 
+utasks: $(UTASK_OBJ)
+	@echo 'User tasks - Compile into statically linked ELF32s...'
+	@echo $(UTASK_OBJ)
+	#$(CC) $(UTASKFLAGS) -c $< -o $@
+	@echo ''
 
 %.o: %.c
 	$(CC) $(CFLAGS) -c $< -o $@
@@ -65,14 +70,21 @@ utasks: $(TASK_OBJ)
 fOS.elf: $(BOOT_OBJ) $(OBJ)
 	$(LD) $(LDFLAGS) $(BOOT_OBJ) $(OBJ) -o $(TARGET_DIR)/$(TARGET)
 
-fOS.bin: fOS.elf initramfs.tar utasks
-	echo 'Creating bootable image'
-	echo 'Preparing GRUB'
+fOS.bin: fOS.elf utasks initramfs.tar
+	@echo 'Creating bootable image'
+	@echo 'Preparing GRUB'
 	mkdir -p $(TARGET_DIR)/isodir/boot/grub
 	cp src/bootloader/multiboot2/grub.cfg $(TARGET_DIR)/isodir/boot/grub/grub.cfg
-	echo 'Moving kernel into image'
+	@echo 'Moving kernel into image'
 	cp $(TARGET_DIR)/fOS.elf $(TARGET_DIR)/isodir/boot/fOS.elf
 	grub-mkrescue -o $(TARGET_DIR)/$(TARGET_BIN) $(TARGET_DIR)/isodir/
+	@echo ''
+
+qemu: clean fOS.bin
+	@if [ -f $(PIDFILE) ]; then \
+	    echo "Cerrando proceso QEMU anterior con PID: $$(cat $(PIDFILE))."; \
+	    kill -9 $$(cat $(PIDFILE)) && rm -f $(PIDFILE); \
+	fi
 
 fOS: qemu
 	$(OBJCOPY) --only-keep-debug $(TARGET_DIR)/$(TARGET) $(TARGET_DIR)/$(TARGET_SYM)
@@ -83,14 +95,15 @@ fOS: qemu
 		-ex "set disassembly-flavor intel" \
 		-ex "symbol-file $(TARGET_DIR)/$(TARGET_SYM)"
 
+initramfs.tar:
+	@echo 'Making image directory'
+	mkdir -p $(TARGET_DIR)/isodir
+	@echo 'Moving task ELF32s into image directory'
+	cp src/utasks/*.o initramfs/
+	tar --format=ustar --verbose --create --file $(TARGET_DIR)/isodir/$@ initramfs/*
+
 catedra:
 	make --directory=src/ gdb
-
-initramfs.tar:
-	mkdir -p $(TARGET_DIR)/isodir
-	echo 'Moving task ELF32s into image'
-	cp src/tasks/*.o initramfs/
-	tar --format=ustar --verbose --create --file $(TARGET_DIR)/isodir/$@ initramfs/*
 
 seed:
 	RNG=$$(head -c 32 /dev/urandom | shasum -a 256 | cut -c1-16);\
@@ -117,10 +130,3 @@ clean:
 	rm -f $(TARGET_DIR)/tareas/*.d
 	rm -f $(TARGET_DIR)/tareas/*.o
 	@echo ''
-
-qemu: clean fOS.bin
-	@if [ -f $(PIDFILE) ]; then \
-	    echo "Cerrando proceso QEMU anterior con PID: $$(cat $(PIDFILE))."; \
-	    kill -9 $$(cat $(PIDFILE)) && rm -f $(PIDFILE); \
-	fi
-

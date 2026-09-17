@@ -33,5 +33,7 @@ typedef struct {
   Elf32_Half e_shstrndx;            /* Section header string table index */
 } Elf32_Ehdr;
 
+bool verify_executable_header(Elf32_Ehdr *header);
+
 #endif // !__ELF_H__
 #define __ELF_H__

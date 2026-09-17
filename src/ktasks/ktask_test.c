@@ -1,4 +1,5 @@
 #include "ktask_test.h"
+#include "../elf/elf.h"
 #include "../mmu.h"
 #include "../stdio.h"
 #include "../string.h"
@@ -70,4 +71,14 @@ void ktask_test2() {
 
   while (true) {
   }
+}
+
+void ktask_elf_test() {
+  size_t elf_header_size = sizeof(Elf32_Ehdr);
+  Elf32_Ehdr *header = mmu_kmalloc(elf_header_size);
+  memset(header, '\0', elf_header_size);
+  int fd = open("/initramdisk/initramfs/ktask_test.o", 0);
+  read(fd, header, elf_header_size);
+
+  printf("Header content: %s", header->e_ident);
 }
