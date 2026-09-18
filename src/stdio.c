@@ -3,7 +3,7 @@
 #include "string.h" //strcpy, strcat, memcpy, memset
 #include "tasks.h"
 #include "terminal.h" //putchar
-#include "vfs.h"
+#include "vfs.h"      // write
 #include <stdarg.h>
 #include <stdbool.h>
 #include <stddef.h>

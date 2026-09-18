@@ -1,8 +1,8 @@
 #include "ktask_test.h"
 #include "../elf/elf.h"
 #include "../mmu.h"
-#include "../stdio.h"
 #include "../string.h"
+#include "../unistd.h"
 #include "../vfs.h"
 #include <stdbool.h>
 
@@ -81,4 +81,10 @@ void ktask_elf_test() {
   read(fd, header, elf_header_size);
 
   printf("Header content: %s", header->e_ident);
+}
+
+void ktask_syscall_test() {
+  while (true) {
+    syscall_write(1, "un string jej", 10);
+  }
 }

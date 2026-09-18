@@ -96,7 +96,12 @@ size_t create_task(paddr_t addr) {
 
   task_id = i;
 
-  tss_tasks[task_id] = tss_create_user_task(addr);
+  // We copy the code to a free kernel page
+  paddr_t code_start = (paddr_t)mmu_kmalloc(PAGE_SIZE * TASK_CODE_PAGES);
+  memset((void *)code_start, 0, PAGE_SIZE * TASK_CODE_PAGES);
+  memcpy((void *)code_start, (void *)addr, PAGE_SIZE * TASK_CODE_PAGES);
+
+  tss_tasks[task_id] = tss_create_user_task(code_start);
   gdt[gdt_id] = tss_gdt_entry_for_task(&tss_tasks[task_id]);
 
   char *task_path = mmu_kmalloc(VFS_PATH_LENGTH);
@@ -168,8 +173,8 @@ void tasks_init(void) {
   // tasks_screen_draw();
 
   // Creamos las tareas
-  task_id = create_kernel_task((paddr_t)&ktask_elf_test);
-  sched_enable_task(task_id);
+  // task_id = create_kernel_task((paddr_t)&ktask_elf_test);
+  // sched_enable_task(task_id);
   // task_id = create_kernel_task((paddr_t)&ktask_test2);
   // sched_enable_task(task_id);
   // task_id = create_task((paddr_t)&utask_test);
@@ -182,6 +187,8 @@ void tasks_init(void) {
   // sched_enable_task(task_id);
   // task_id = create_task(TASK_ASH_CODE_START);
   // sched_enable_task(task_id);
+  task_id = create_kernel_task((paddr_t)&utask_test);
+  sched_enable_task(task_id);
 }
 
 // Load into task register the initial task

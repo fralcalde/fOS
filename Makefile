@@ -10,8 +10,8 @@ BOOT_OBJ=src/bootloader/multiboot2/boot.o src/bootloader/multiboot2/multiboot2.o
 SRC_OBJ=kernel.o gdt.o screen.o idt.o isr.o pic.o keyboard.o mmu.o tss.o \
 				sched.o tasks.o bitmap.o terminal.o string.o stdio.o arith64.o \
 				spinlock.o errno.o syscalls.o idle.o vfs.o fs/ustar.o modules.o \
-				ktasks/ktask_test.o fs/ramfs.o
-UTASK_OBJ=src/utasks/utask_test.elf #src/shell/ash.o
+				unistd.o ktasks/ktask_test.o utasks/utask_test.o fs/ramfs.o
+UTASK_OBJ=#src/utasks/utask_test.elf #src/shell/ash.o
 UTASK_LB=src/stdio.o src/string.o src/screen.o
 OBJ=$(SRC_OBJ:%=src/%)
 

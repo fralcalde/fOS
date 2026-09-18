@@ -3,14 +3,15 @@
 // fOS syscalls
 
 #include "errno.h"
+#include "types.h"
 
 #define __NR_reboot 0
 #define __NR_mmap 1
 #define __NR_munmap 2
-#define __NR_open 3   // TODO:!
-#define __NR_read 4   // TODO:!
-#define __NR_write 5  // TODO:!
-#define __NR_close 6  // TODO:!
+#define __NR_open 3
+#define __NR_read 4
+#define __NR_write 5
+#define __NR_close 6
 #define __NR_execve 7 // TODO:!
 #define __NR_exit 8   // TODO:!
 
@@ -48,14 +49,14 @@ extern int errno;
 // - https://github.com/torvalds/linux/blob/v2.6.12/include/asm-i386/unistd.h
 // - https://gcc.gnu.org/onlinedocs/gcc/Simple-Constraints.html
 #define _syscall0(ret_t, name)                                                 \
-  ret_t name(void) {                                                           \
+  ret_t syscall_##name(void) {                                                 \
     long __res;                                                                \
     __asm__ volatile("int $0x80" : "=a"(__res) : "0"(__NR_##name));            \
     __syscall_return(ret_t, __res);                                            \
   }
 
 #define _syscall1(ret_t, name, arg1_t, arg1)                                   \
-  ret_t name(arg1_t arg1) {                                                    \
+  ret_t syscall_##name(arg1_t arg1) {                                          \
     long __res;                                                                \
     __asm__ volatile("int $0x80"                                               \
                      : "=a"(__res)                                             \
@@ -64,7 +65,7 @@ extern int errno;
   }
 
 #define _syscall2(ret_t, name, arg1_t, arg1, arg2_t, arg2)                     \
-  ret_t name(arg1_t arg1, arg2_t arg2) {                                       \
+  ret_t syscall_##name(arg1_t arg1, arg2_t arg2) {                             \
     long __res;                                                                \
     __asm__ volatile("int $0x80"                                               \
                      : "=a"(__res)                                             \
@@ -74,7 +75,7 @@ extern int errno;
   }
 
 #define _syscall3(ret_t, name, arg1_t, arg1, arg2_t, arg2, arg3_t, arg3)       \
-  ret_t name(arg1_t arg1, arg2_t arg2, arg3_t arg3) {                          \
+  ret_t syscall_##name(arg1_t arg1, arg2_t arg2, arg3_t arg3) {                \
     long __res;                                                                \
     __asm__ volatile("int $0x80"                                               \
                      : "=a"(__res)                                             \
@@ -85,7 +86,7 @@ extern int errno;
 
 #define _syscall4(ret_t, name, arg1_t, arg1, arg2_t, arg2, arg3_t, arg3,       \
                   arg4_t, arg4)                                                \
-  ret_t name(arg1_t arg1, arg2_t arg2, arg3_t arg3, arg4_t arg4) {             \
+  ret_t syscall_##name(arg1_t arg1, arg2_t arg2, arg3_t arg3, arg4_t arg4) {   \
     long __res;                                                                \
     __asm__ volatile("int $0x80"                                               \
                      : "=a"(__res)                                             \
@@ -97,8 +98,8 @@ extern int errno;
 
 #define _syscall5(ret_t, name, arg1_t, arg1, arg2_t, arg2, arg3_t, arg3,       \
                   arg4_t, arg4, arg5_t, arg5)                                  \
-  ret_t name(arg1_t arg1, arg2_t arg2, arg3_t arg3, arg4_t arg4,               \
-             arg5_t arg5) {                                                    \
+  ret_t syscall_##name(arg1_t arg1, arg2_t arg2, arg3_t arg3, arg4_t arg4,     \
+                       arg5_t arg5) {                                          \
     long __res;                                                                \
     __asm__ volatile("int $0x80"                                               \
                      : "=a"(__res)                                             \
@@ -116,8 +117,8 @@ extern int errno;
 // Reference: Linux v2.6.12/include/asm-i386/unistd.h:378
 #define _syscall6(ret_t, name, arg1_t, arg1, arg2_t, arg2, arg3_t, arg3,       \
                   arg4_t, arg4, arg5_t, arg5, arg6_t, arg6)                    \
-  ret_t name(arg1_t arg1, arg2_t arg2, arg3_t arg3, arg4_t arg4, arg5_t arg5,  \
-             arg6_t arg6) {                                                    \
+  ret_t syscall_##name(arg1_t arg1, arg2_t arg2, arg3_t arg3, arg4_t arg4,     \
+                       arg5_t arg5, arg6_t arg6) {                             \
     long __res;                                                                \
     __asm__ volatile("push %%ebp; \n"                                          \
                      "movl %%eax, %%ebp; \n"                                   \
@@ -131,5 +132,13 @@ extern int errno;
                        "0"((arg6_t)(arg6)));                                   \
     __syscall_return(ret_t, __res);                                            \
   }
+
+int syscall_reboot();
+size_t syscall_mmap(size_t length);
+int syscall_open(const char *path, int flags);
+int syscall_read(size_t vfs_fd_id, void *buf, size_t nbytes);
+int syscall_write(size_t fd, void *buf, size_t count);
+int syscall_close(size_t vfs_fd_id);
+int syscall_exit();
 
 #endif // !__UNISTD_H

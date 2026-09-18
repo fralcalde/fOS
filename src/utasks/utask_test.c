@@ -1,10 +1,10 @@
-#include "../stdio.h"
-#include "../types.h"
+#include "../unistd.h"
 
 void utask_test() {
-  while (true) {
-    printf("print something user task!\n");
-  }
+  int res = syscall_open("/initramdisk/initramfs/lorem-ipsum", 0);
+  syscall_write(1, "un string jej", 14);
+  syscall_write(1, "un string jej", 14);
+  syscall_exit();
 }
 
 int main(int argc, char *argv[]) {
