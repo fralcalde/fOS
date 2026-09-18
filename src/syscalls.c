@@ -2,7 +2,6 @@
 #include "isr.h"
 #include "kassert.h"
 #include "mmu.h"
-#include "mmu_defs.h"
 #include "sched.h"
 #include "stdbool.h"
 #include "types.h"
@@ -21,16 +20,7 @@ long syscall_handler(long sysc_nr, long arg1, long arg2, long arg3, long arg4,
   // Using this version of the syscall:
   // 	void *mmap(size_t length);
   // arg1: size_t length
-  //
-  // BUT THIS EXISTS (Check linux manual man 2 mmap):
-  // 	void *mmap(void addr[length], size_t length, int prot, int
-  // 	flags, int fd, off_t offset);
   case __NR_mmap:
-    // kassert(arg3 == (PROT_READ | PROT_WRITE),
-    //         "mmap: Only READ WRITE is supported.");
-    // kassert(arg4 == MAP_ANONYMOUS, "mmap: Only anonymous pages.");
-    // kassert(arg5 == 0, "mmap: Only fd == 0 is supported.");
-    // size_t bytes = arg2;
     size_t mmap_bytes = (size_t)arg1;
     size_t mmap_needed_pages = mmap_bytes / PAGE_SIZE + 1;
     __res = (long)mmu_pfalloc(current_task, mmap_needed_pages);
