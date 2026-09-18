@@ -135,6 +135,7 @@ extern int errno;
 
 int syscall_reboot();
 size_t syscall_mmap(size_t length);
+int syscall_munmap(vaddr_t vaddr);
 int syscall_open(const char *path, int flags);
 int syscall_read(size_t vfs_fd_id, void *buf, size_t nbytes);
 int syscall_write(size_t fd, void *buf, size_t count);
