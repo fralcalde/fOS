@@ -74,13 +74,31 @@ void ktask_test2() {
 }
 
 void ktask_elf_test() {
-  size_t elf_header_size = sizeof(Elf32_Ehdr);
-  Elf32_Ehdr *header = mmu_kmalloc(elf_header_size);
-  memset(header, '\0', elf_header_size);
-  int fd = open("/initramdisk/initramfs/ktask_test.o", 0);
-  read(fd, header, elf_header_size);
+  // Read the file from the RAMDISK.
+  // We don't have a way to know the file size yet... I just get it from the
+  // host machine's file system.
+  size_t file_size = PAGE_SIZE;
+  void *file = mmu_kmalloc(file_size);
+  memset(file, '\0', file_size);
+  int fd = open("/initramdisk/initramfs/utask_test.elf", 0);
+  read(fd, file, file_size);
 
-  printf("Header content: %s", header->e_ident);
+  Elf32_Ehdr *ehdr = file;
+  printf("Header E_IDENT: %s\n", ehdr->e_ident);
+  printf("Verifying header content: ");
+  bool res = verify_executable_header(ehdr);
+  if (res) {
+    printf("ACCEPTED!!!\n");
+  } else {
+    printf("REJECTED ):\n");
+  }
+
+  Elf32_Phdr *phdr = (Elf32_Phdr *)((Elf32_Addr)ehdr + ehdr->e_phoff);
+  printf("Program header type: %i\n", phdr->p_type);
+
+  for (uint32_t i = 0; i < 10000000; i++) {
+  };
+  syscall_exit();
 }
 
 void ktask_syscall_test() {

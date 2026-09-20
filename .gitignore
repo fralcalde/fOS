@@ -6,6 +6,7 @@
 *.o
 *.d
 *.bin.elf
+*.elf
 .gdb_history
 crosscompiler/
 build/

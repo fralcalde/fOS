@@ -187,7 +187,7 @@ void tasks_init(void) {
   // sched_enable_task(task_id);
   // task_id = create_task(TASK_ASH_CODE_START);
   // sched_enable_task(task_id);
-  task_id = create_kernel_task((paddr_t)&utask_test);
+  task_id = create_kernel_task((paddr_t)&ktask_elf_test);
   sched_enable_task(task_id);
 }
 
