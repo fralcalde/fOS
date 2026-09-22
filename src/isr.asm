@@ -20,7 +20,6 @@ extern pic_finish1
 
 ;; Sched
 extern sched_next_task
-extern sched_task_ended
 extern kernel_exception
 extern page_fault_handler
 
@@ -241,7 +240,7 @@ _isr88:
 global _isr89
 ; Syscall para de-scheduling de tareas
 _isr89:
-	call sched_task_ended
+	call sched_next_task
 	mov word [sched_task_selector], ax
 	jmp far [sched_task_offset]
 	iret

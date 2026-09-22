@@ -4,6 +4,7 @@
 #include "mmu.h"
 #include "sched.h"
 #include "stdbool.h"
+#include "tasks.h"
 #include "types.h"
 #include "vfs.h"
 
@@ -83,6 +84,10 @@ long syscall_handler(long sysc_nr, long arg1, long arg2, long arg3, long arg4,
     // syscall exit
     // 	[noreturn] exit()
   case __NR_exit:
+    // Print whatever was left from stdout into terminal
+    tasks_screen_update();
+    end_task(current_task);
+    sched_deschedule(current_task);
     _isr89();
     break;
 
