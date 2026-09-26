@@ -106,10 +106,25 @@ paddr_t mmu_init_kernel_dir(void) {
   return KERNEL_PAGE_DIR;
 }
 
-void map_kernel(pd_entry_t *tpd) {
+void mmu_map_kernel(uint32_t cr3) {
   for (uint32_t i = 0; i < USER_FREE_PAGES_START / PAGE_SIZE; i++) {
-    mmu_map_page((uint32_t)tpd, i * PAGE_SIZE, i * PAGE_SIZE, MMU_P);
+    mmu_map_page(cr3, i * PAGE_SIZE, i * PAGE_SIZE, MMU_P);
   }
+}
+
+void mmu_map_vspace_bitmap(uint32_t cr3, paddr_t addr) {
+  // Mapeo e inicializo el virtual space bitmap
+  // paddr_t vspace_bm = (paddr_t)mmu_kpfalloc(1);
+  zero_page(addr);
+  mmu_map_page(cr3, TASK_BITMAP_VADDR, addr, MMU_P | MMU_W);
+  mmu_init_task_bitmap((byte *)addr);
+}
+
+void mmu_map_user_stack(uint32_t cr3, paddr_t addr) {
+  // Stack de la tarea en area de usuario <-> stack en memoria virtual
+  // Notar que el stack crece para arriba.
+  // paddr_t stack = mmu_upfalloc(1);
+  mmu_map_page(cr3, TASK_STACK_BASE - PAGE_SIZE, addr, MMU_U | MMU_W | MMU_P);
 }
 
 /**
@@ -119,8 +134,9 @@ void map_kernel(pd_entry_t *tpd) {
  * de la tarea asociada a esta llamada
  * @return el contenido que se ha de cargar en un registro CR3 para la tarea
  * asociada a esta llamada
+ * @warn Descripción altamente desactualizada.
  */
-paddr_t mmu_init_task_dir(paddr_t phy_start) {
+paddr_t mmu_init_task_dir() {
   pd_entry_t *tpd = (pd_entry_t *)mmu_kpfalloc(1);
 
   // Must clean the page if we want to initialize the paging structures.
@@ -128,28 +144,13 @@ paddr_t mmu_init_task_dir(paddr_t phy_start) {
 
   // Mapeamos el area de kernel para esta tarea.
   // Identity mapping. 0x0 -> 0x3FFFFF
-  map_kernel(tpd);
+  // mmu_map_kernel(tpd);
 
-  // Mapeo e inicializo el virtual space bitmap
-  paddr_t vspace_bm = (paddr_t)mmu_kpfalloc(1);
-  zero_page(vspace_bm);
-  mmu_map_page((uint32_t)tpd, TASK_BITMAP_VADDR, vspace_bm, MMU_P | MMU_W);
-  mmu_init_task_bitmap((byte *)vspace_bm);
-
-  // Código de tarea en phy_start <-> Código en memoria virtual
-  for (uint32_t i = 0; i < TASK_CODE_PAGES; i++) {
-    mmu_map_page((uint32_t)tpd, TASK_CODE_VIRTUAL + i * PAGE_SIZE,
-                 phy_start + i * PAGE_SIZE, MMU_U | MMU_P);
-  }
-
-  // Stack de la tarea en area de usuario <-> stack en memoria virtual
-  // Notar que el stack crece para arriba.
-  paddr_t stack = mmu_upfalloc(1);
-  mmu_map_page((uint32_t)tpd, TASK_STACK_BASE - PAGE_SIZE, stack,
-               MMU_U | MMU_W | MMU_P);
+  // Map vspace_bitmap
+  // Map user stack
 
   // Memoria compartida
-  mmu_map_page((uint32_t)tpd, TASK_SHARED_PAGE, SHARED, MMU_U | MMU_P);
+  // mmu_map_page((uint32_t)tpd, TASK_SHARED_PAGE, SHARED, MMU_U | MMU_P);
 
   return (paddr_t)tpd;
 }
@@ -285,8 +286,6 @@ void copy_page(paddr_t dst_addr, paddr_t src_addr) {
   mmu_unmap_page(cr3, SRC_VIRT_PAGE);
   mmu_unmap_page(cr3, DST_VIRT_PAGE);
 }
-
-uint32_t test() { return (uint32_t)mmu_init_task_dir(0x18000); }
 
 // COMPLETAR: devuelve true si se atendió el page fault y puede continuar la
 // ejecución y false si no se pudo atender

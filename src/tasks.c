@@ -26,11 +26,9 @@
 
 void tasks_screen_draw();
 
-size_t create_kernel_task(paddr_t addr) {
+size_t tasks_get_free_gdt_id() {
   size_t gdt_id;
-  size_t task_id;
-  task_block_t *tb = task_blocks;
-
+  // Find available gdt entry id.
   for (gdt_id = GDT_TSS_START; gdt_id < GDT_COUNT; gdt_id++) {
     if (gdt[gdt_id].p == 0) {
       break;
@@ -38,91 +36,89 @@ size_t create_kernel_task(paddr_t addr) {
   }
   kassert(gdt_id < GDT_COUNT, "No hay entradas disponibles en la GDT");
 
+  return gdt_id;
+}
+
+size_t tasks_get_free_task_id() {
+  task_block_t *tb = task_blocks;
+  // Find available task entry id.
   size_t i = 0;
   while (i < MAX_TASKS && tb->state != TASK_SLOT_FREE) {
     i++;
     tb += 1;
   }
 
-  task_id = i;
+  return i;
+}
+
+size_t create_kernel_task(paddr_t addr) {
+  size_t gdt_id = tasks_get_free_gdt_id();
+  size_t task_id = tasks_get_free_task_id();
+  task_block_t *tb = task_blocks + task_id;
 
   tss_tasks[task_id] = tss_create_kernel_task(addr);
   gdt[gdt_id] = tss_gdt_entry_for_task(&tss_tasks[task_id]);
 
   char *task_path = mmu_kmalloc(VFS_PATH_LENGTH);
   // Standard input
-  sprintf(task_path, "/dev/tasks/task%i/stdin", task_id);
-  int fd_stdin = open(task_path, 0);
+  sprintf(task_path, "/dev/tasks/task%zu/stdin", task_id);
+  int fd_stdin = vfs_open(task_path, 0);
   // Standard output
-  sprintf(task_path, "/dev/tasks/task%i/stdout", task_id);
-  int fd_stdout = open(task_path, 0);
+  sprintf(task_path, "/dev/tasks/task%zu/stdout", task_id);
+  int fd_stdout = vfs_open(task_path, 0);
 
   // Task block
   tb->id = task_id;
   tb->selector = gdt_id << 3;
-  tb->cr3 = tss_tasks[task_id].cr3;
+  tb->cr3 = KERNEL_PAGE_DIR;
+  tb->type = TASK_KERNEL;
   tb->state = TASK_PAUSED;
+  tb->entry = (vaddr_t)addr;
   tb->vspace_bitmap = NULL; // Not used by kernel
   tb->used_pages = 0;       // TODO: See how many we use at task creation.
   tb->open_fds[STDIN_FILENO] = fd_stdin;
   tb->open_fds[STDOUT_FILENO] = fd_stdout;
 
-  selected_task = task_id;
-
   mmu_kpffree((vaddr_t)task_path);
   return task_id;
 }
 
-/**
- * Crea una tarea en base a su tipo e indice número de tarea en la GDT
- */
-size_t create_task(paddr_t addr) {
-  size_t gdt_id;
-  size_t task_id;
-  task_block_t *tb = task_blocks;
+size_t create_user_task(vaddr_t entry) {
+  size_t gdt_id = tasks_get_free_gdt_id();
+  size_t task_id = tasks_get_free_task_id();
+  task_block_t *tb = task_blocks + task_id;
 
-  for (gdt_id = GDT_TSS_START; gdt_id < GDT_COUNT; gdt_id++) {
-    if (gdt[gdt_id].p == 0) {
-      break;
-    }
-  }
-  kassert(gdt_id < GDT_COUNT, "No hay entradas disponibles en la GDT");
+  uint32_t cr3 = mmu_init_task_dir();
+  mmu_map_kernel(cr3);
+  paddr_t vspace_bitmap = (paddr_t)mmu_kpfalloc(1);
+  mmu_map_vspace_bitmap(cr3, (paddr_t)vspace_bitmap);
+  paddr_t user_stack = (paddr_t)mmu_kpfalloc(1);
+  mmu_map_user_stack(cr3, user_stack);
 
-  size_t i = 0;
-  while (i < MAX_TASKS && tb->state != TASK_SLOT_FREE) {
-    i++;
-    tb += 1;
-  }
-
-  task_id = i;
-
-  // We copy the code to a free kernel page
-  paddr_t code_start = (paddr_t)mmu_kmalloc(PAGE_SIZE * TASK_CODE_PAGES);
-  memset((void *)code_start, 0, PAGE_SIZE * TASK_CODE_PAGES);
-  memcpy((void *)code_start, (void *)addr, PAGE_SIZE * TASK_CODE_PAGES);
-
-  tss_tasks[task_id] = tss_create_user_task(code_start);
+  tss_tasks[task_id] = tss_create_user_task(cr3, entry);
   gdt[gdt_id] = tss_gdt_entry_for_task(&tss_tasks[task_id]);
 
   char *task_path = mmu_kmalloc(VFS_PATH_LENGTH);
   // Standard input
-  sprintf(task_path, "/dev/tasks/task%i/stdin", task_id);
-  int fd_stdin = open(task_path, 0);
+  sprintf(task_path, "/dev/tasks/task%zu/stdin", task_id);
+  int fd_stdin = vfs_open(task_path, 0);
   // Standard output
-  sprintf(task_path, "/dev/tasks/task%i/stdout", task_id);
-  int fd_stdout = open(task_path, 0);
+  sprintf(task_path, "/dev/tasks/task%zu/stdout", task_id);
+  int fd_stdout = vfs_open(task_path, 0);
 
   // Task block
   tb->id = task_id;
   tb->selector = gdt_id << 3;
-  tb->cr3 = tss_tasks[task_id].cr3;
+  tb->cr3 = cr3;
+  tb->type = TASK_USER;
   tb->state = TASK_PAUSED;
-  tb->vspace_bitmap = (byte *)TASK_BITMAP_VADDR;
-  tb->used_pages = 2;
+  tb->entry = entry;
+  tb->vspace_bitmap = (byte *)vspace_bitmap;
+  tb->used_pages = 2; // TODO:Check how much memory we use at task creation.
   tb->open_fds[STDIN_FILENO] = fd_stdin;
   tb->open_fds[STDOUT_FILENO] = fd_stdout;
 
-  selected_task = task_id;
+  mmu_kpffree((vaddr_t)task_path);
   return task_id;
 }
 
@@ -189,7 +185,12 @@ void tasks_init(void) {
   // sched_enable_task(task_id);
   task_id = create_kernel_task((paddr_t)&ktask_elf_test);
   sched_enable_task(task_id);
+  select_task(task_id);
 }
+
+uint32_t get_task_cr3(size_t task_id) { return tss_tasks[task_id].cr3; }
+
+void select_task(size_t task_id) { selected_task = task_id; }
 
 // Load into task register the initial task
 void load_initial_task() {
@@ -255,7 +256,7 @@ void tasks_screen_update(void) {
   if (sel_tb->state != TASK_SLOT_FREE) {
     int stdout_fd = sel_tb->open_fds[STDOUT_FILENO];
     char data[32] = {'\0'};
-    int bytes_read = read(stdout_fd, data, 32);
+    int bytes_read = vfs_read(stdout_fd, data, 32);
     terminal_write(data, bytes_read);
   }
 
@@ -318,7 +319,7 @@ void tasks_input_process(uint8_t scancode) {
     input = kb_process_scancode(scancode);
     // Send input to selected task's stdin
     if (input != '\0') {
-      write(sel_tb->open_fds[STDIN_FILENO], &input, 1);
+      vfs_write(sel_tb->open_fds[STDIN_FILENO], &input, 1);
     }
   }
 

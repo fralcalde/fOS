@@ -75,20 +75,18 @@ void tss_set(tss_t tss, int8_t task_id) {
   tss_tasks[task_id] = tss;
 }
 
-tss_t tss_create_kernel_task(paddr_t code_start) {
-  // COMPLETAR: es correcta esta llamada a mmu_init_task_dir?
+tss_t tss_create_kernel_task(paddr_t entry) {
   uint32_t cr3 = KERNEL_PAGE_DIR;
   // No need for a user stack
   vaddr_t stack = (vaddr_t)mmu_kmalloc(PAGE_SIZE) + PAGE_SIZE;
-  // COMPLETAR: pedir pagina de kernel para la pila de nivel cero
+  // We are the kernel, so our stack IS the level zero stack.
   vaddr_t stack0 = stack;
-  // COMPLETAR: a donde deberia apuntar la pila de nivel cero?
   vaddr_t esp0 = stack0 + PAGE_SIZE;
   return (tss_t){
       .cr3 = cr3,
       .esp = stack,
       .ebp = stack,
-      .eip = code_start,
+      .eip = entry,
       .cs = GDT_CODE_0_SEL,
       .ds = GDT_DATA_0_SEL,
       .es = GDT_DATA_0_SEL,
@@ -101,25 +99,15 @@ tss_t tss_create_kernel_task(paddr_t code_start) {
   };
 }
 
-/**
- * Crea una tss con los valores por defecto y el eip code_start
- */
-tss_t tss_create_user_task(paddr_t code_start) {
-  // COMPLETAR: es correcta esta llamada a mmu_init_task_dir?
-  uint32_t cr3 = mmu_init_task_dir(code_start);
-  // COMPLETAR: asignar valor inicial de la pila de la tarea
+tss_t tss_create_user_task(uint32_t cr3, vaddr_t entry) {
   vaddr_t stack = TASK_STACK_BASE;
-  // COMPLETAR: dir. virtual de comienzo del codigo
-  vaddr_t code_virt = TASK_CODE_VIRTUAL;
-  // COMPLETAR: pedir pagina de kernel para la pila de nivel cero
   vaddr_t stack0 = mmu_kpfalloc(1);
-  // COMPLETAR: a donde deberia apuntar la pila de nivel cero?
   vaddr_t esp0 = stack0 + PAGE_SIZE;
   return (tss_t){
       .cr3 = cr3,
       .esp = stack,
       .ebp = stack,
-      .eip = code_virt,
+      .eip = entry,
       .cs = GDT_CODE_3_SEL,
       .ds = GDT_DATA_3_SEL,
       .es = GDT_DATA_3_SEL,

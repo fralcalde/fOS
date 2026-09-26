@@ -31,7 +31,10 @@ typedef struct page_bitmap_t {
 void mmu_init(void);
 void mmu_enable_paging(void);
 paddr_t mmu_init_kernel_dir(void);
-paddr_t mmu_init_task_dir(paddr_t phy_start);
+void mmu_map_kernel(uint32_t cr3);
+void mmu_map_vspace_bitmap(uint32_t cr3, paddr_t addr);
+void mmu_map_user_stack(uint32_t cr3, paddr_t addr);
+paddr_t mmu_init_task_dir();
 void mmu_init_bitmaps();
 void mmu_init_task_bitmap(byte *vspace_bitmap);
 

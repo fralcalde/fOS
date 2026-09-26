@@ -12,7 +12,7 @@ SRC_OBJ=kernel.o gdt.o screen.o idt.o isr.o pic.o keyboard.o mmu.o tss.o \
 				spinlock.o errno.o syscalls.o idle.o vfs.o fs/ustar.o modules.o \
 				unistd.o ktasks/ktask_test.o utasks/utask_test.o fs/ramfs.o elf/elf.o
 UTASK_OBJ=src/utasks/utask_test.elf #src/shell/ash.o
-UTASK_LB=src/unistd.o src/errno.o #src/stdio.o src/string.o src/screen.o
+UTASK_LIB=src/unistd.o src/errno.o src/arith64.o #src/stdio.o src/string.o src/screen.o
 OBJ=$(SRC_OBJ:%=src/%)
 
 TARGET=fOS.elf
@@ -39,6 +39,9 @@ MAXPAGESIZE=0x1000
 LDFLAGS=-z max-page-size=$(MAXPAGESIZE) -T $(LINKERSCRIPT)
 LD=$(CROSSCOMP)/i386-unknown-elf-ld
 
+TASKLINKERSCRIPT=src/utasks/lib/utask.ld
+LDTASKFLAGS=-T $(TASKLINKERSCRIPT)
+
 # QEMU
 PIDFILE=/tmp/qemu.pid
 QEMU_ARGS=-s -S -daemonize -pidfile $(PIDFILE) -machine pc
@@ -47,13 +50,13 @@ QUIET = @
 
 .PHONY=clean all
 
-all:  clean fOS
+all: clean fOS
 
 src/utasks/%.o: src/utasks/%.c
 	$(CC) $(UTASKFLAGS) -c $< -o $@
 
 src/utasks/%.elf: src/utasks/%.o
-	$(LD) -g $(UTASK_LB) $< -o $@
+	$(LD) $(LDTASKFLAGS) -g $(UTASK_LIB) $< -o $@
 
 utasks: $(UTASK_OBJ)
 	@echo 'User tasks - Compile into statically linked ELF32s...'

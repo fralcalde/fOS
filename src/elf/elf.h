@@ -58,6 +58,10 @@ typedef struct {
 } Elf32_Phdr;          // Program header
 
 bool verify_executable_header(Elf32_Ehdr *header);
+void print_eheader(Elf32_Ehdr *ehdr);
+void print_pheader(Elf32_Phdr *phdr);
+void print_pheaders(Elf32_Ehdr *ehdr);
+size_t launch_elf(void *addr);
 
 #endif // !__ELF_H__
 #define __ELF_H__
