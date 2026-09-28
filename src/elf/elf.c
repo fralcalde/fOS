@@ -32,19 +32,25 @@ void load_phdr(uint32_t cr3, Elf32_Ehdr *ehdr, Elf32_Phdr *phdr) {
 
   size_t segment_size = 0;
   paddr_t segment_start = 0;
+  size_t needed_pages = 0;
   uint32_t attrs = MMU_P | MMU_U;
 
   segment_size = phdr->p_memsz;
+  needed_pages = segment_size / PAGE_SIZE + 1;
   segment_start = (paddr_t)ehdr + phdr->p_offset;
 
   if (PF_W && phdr->p_flags) {
     attrs |= MMU_W;
   }
 
-  void *code_start = mmu_kmalloc(segment_size);
+  void *code_start = (void *)mmu_kpfalloc(needed_pages);
   memcpy(code_start, (void *)segment_start, segment_size);
 
-  mmu_map_page(cr3, phdr->p_vaddr, (paddr_t)code_start, attrs);
+  for (size_t i = 0; i < needed_pages; i++) {
+    paddr_t paddr = (paddr_t)code_start + PAGE_SIZE * i;
+    vaddr_t vaddr = phdr->p_vaddr + PAGE_SIZE * i;
+    mmu_map_page(cr3, vaddr, paddr, attrs);
+  }
 }
 
 void load_phdrs(uint32_t cr3, Elf32_Ehdr *ehdr, Elf32_Phdr *phdr,

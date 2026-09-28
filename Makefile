@@ -11,9 +11,12 @@ SRC_OBJ=kernel.o gdt.o screen.o idt.o isr.o pic.o keyboard.o mmu.o tss.o \
 				sched.o tasks.o bitmap.o terminal.o string.o stdio.o arith64.o \
 				spinlock.o errno.o syscalls.o idle.o vfs.o fs/ustar.o modules.o \
 				unistd.o ktasks/ktask_test.o utasks/utask_test.o fs/ramfs.o elf/elf.o
-UTASK_OBJ=src/utasks/utask_test.elf #src/shell/ash.o
-UTASK_LIB=src/unistd.o src/errno.o src/arith64.o #src/stdio.o src/string.o src/screen.o
 OBJ=$(SRC_OBJ:%=src/%)
+
+UTASK_ELF=src/utasks/utask_test.elf  #src/shell/ash.o
+UTASK_OBJ=src/utasks/lib/stdio.o src/utasks/lib/string.o 
+UTASK_LIB=src/unistd.o src/errno.o src/utasks/lib/string.o \
+					src/utasks/lib/stdio.o src/arith64.o
 
 TARGET=fOS.elf
 TARGET_BIN=fOS.bin
@@ -24,7 +27,11 @@ CROSSCOMP=crosscompiler/i386/bin
 CFLAGS=-Wall -Wextra -pedantic -std=c99 -Og -ggdb \
   -m32 -march=i386 -ffreestanding -fno-pie -fno-zero-initialized-in-bss \
 	-fno-stack-protector
-UTASKFLAGS=-static $(CFLAGS)
+
+TASKLIBFLAGS=-static -Wall -std=c99 -m32 -march=i386 -ffreestanding -Os
+UTASKFLAGS=-static -Wall -Wextra -pedantic -std=c99 -m32 -march=i386 \
+  -ffreestanding -Os
+
 CC=$(CROSSCOMP)/i386-unknown-elf-cc
 
 NASM=nasm
@@ -40,7 +47,7 @@ LDFLAGS=-z max-page-size=$(MAXPAGESIZE) -T $(LINKERSCRIPT)
 LD=$(CROSSCOMP)/i386-unknown-elf-ld
 
 TASKLINKERSCRIPT=src/utasks/lib/utask.ld
-LDTASKFLAGS=-T $(TASKLINKERSCRIPT)
+LDTASKFLAGS=--strip-debug -T $(TASKLINKERSCRIPT)
 
 # QEMU
 PIDFILE=/tmp/qemu.pid
@@ -52,15 +59,18 @@ QUIET = @
 
 all: clean fOS
 
+src/utasks/lib/%.o: src/utasks/lib/%.c
+	$(CC) $(TASKLIBFLAGS) -c $< -o $@
+
 src/utasks/%.o: src/utasks/%.c
 	$(CC) $(UTASKFLAGS) -c $< -o $@
 
 src/utasks/%.elf: src/utasks/%.o
 	$(LD) $(LDTASKFLAGS) -g $(UTASK_LIB) $< -o $@
 
-utasks: $(UTASK_OBJ)
+utasks: $(UTASK_OBJ) $(UTASK_ELF)
 	@echo 'User tasks - Compile into statically linked ELF32s...'
-	@echo $(UTASK_OBJ)
+	@echo $(UTASK_ELF)
 	#$(CC) $(UTASKFLAGS) -c $< -o $@
 	@echo ''
 
@@ -127,6 +137,8 @@ clean:
 	rm -f src/ktasks/*.o
 	rm -f src/tareas/*.o
 	rm -f src/utasks/*.o
+	rm -f src/utasks/*.elf
+	rm -f src/utasks/lib/*.o
 	
 	@echo '--- Limpiando $(TARGET_DIR) ---'
 	rm -rf $(TARGET_DIR)/isodir
