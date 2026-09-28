@@ -7,3 +7,4 @@
 *.d
 *.bin.elf
 .gdb_history
+*.elf

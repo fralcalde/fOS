@@ -36,6 +36,8 @@ typedef enum {
   USED,
 } vfs_fd_status;
 
+// Pointers to the functions that handle each operation.
+// This struct should be different for each "file format".
 typedef struct {
   int (*open)(const char *path, int flags, ...);
   int (*close)(int file_desriptor);
@@ -44,6 +46,7 @@ typedef struct {
   int (*lseek)(int file_descriptor, int offset, int whence);
 } fs_operations_t;
 
+// Mountpoints.
 typedef struct {
   char fs_type[VFS_TYPE_LENGTH];
   char device[VFS_PATH_LENGTH]; // Never used... Maybe some day :)
@@ -51,6 +54,7 @@ typedef struct {
   fs_operations_t *operations;
 } mountpoint_t;
 
+// File descriptors.
 typedef struct {
   // USED file descriptor?
   // FREE file descriptor?
@@ -70,10 +74,11 @@ int vfs_umount(char *device, char *target);
 static mountpoint_t *get_mountpoint(const char *path);
 static size_t get_mountpoint_depth(mountpoint_t *m);
 static char *get_specific_fs_path(mountpoint_t *mp, const char *abs_path);
-int open(const char *path, int flags, ...);
-int close(size_t vfs_fd_id);
-int read(size_t vfs_fd_id, void *buf, size_t nbytes);
-int write(size_t vfs_fd_id, void *buf, size_t nbytes);
-int lseek(size_t vfs_fd_id, int offset, int whence);
+int vfs_open(const char *path, int flags, ...);
+int vfs_close(size_t vfs_fd_id);
+int vfs_read(size_t vfs_fd_id, void *buf, size_t nbytes);
+int vfs_write(size_t vfs_fd_id, void *buf, size_t nbytes);
+int vfs_lseek(size_t vfs_fd_id, int offset, int whence);
+size_t vfs_fd_from_task_fd(size_t task_fd);
 
 #endif // !__VFS_H

@@ -10,9 +10,13 @@ BOOT_OBJ=src/bootloader/multiboot2/boot.o src/bootloader/multiboot2/multiboot2.o
 SRC_OBJ=kernel.o gdt.o screen.o idt.o isr.o pic.o keyboard.o mmu.o tss.o \
 				sched.o tasks.o bitmap.o terminal.o string.o stdio.o arith64.o \
 				spinlock.o errno.o syscalls.o idle.o vfs.o fs/ustar.o modules.o \
-				tasks/ktask_test.o fs/ramfs.o
-TASK_OBJ=shell/ash.o
-OBJ=$(SRC_OBJ:%=src/%) #$(TASK_OBJ:%=src/tareas/%)
+				unistd.o ktasks/ktask_test.o utasks/utask_test.o fs/ramfs.o elf/elf.o
+OBJ=$(SRC_OBJ:%=src/%)
+
+UTASK_ELF=src/utasks/utask_test.elf  #src/shell/ash.o
+UTASK_OBJ=src/utasks/lib/stdio.o src/utasks/lib/string.o 
+UTASK_LIB=src/unistd.o src/errno.o src/utasks/lib/string.o \
+					src/utasks/lib/stdio.o src/arith64.o
 
 TARGET=fOS.elf
 TARGET_BIN=fOS.bin
@@ -23,6 +27,11 @@ CROSSCOMP=crosscompiler/i386/bin
 CFLAGS=-Wall -Wextra -pedantic -std=c99 -Og -ggdb \
   -m32 -march=i386 -ffreestanding -fno-pie -fno-zero-initialized-in-bss \
 	-fno-stack-protector
+
+TASKLIBFLAGS=-static -Wall -std=c99 -m32 -march=i386 -ffreestanding -Os
+UTASKFLAGS=-static -Wall -Wextra -pedantic -std=c99 -m32 -march=i386 \
+  -ffreestanding -Os
+
 CC=$(CROSSCOMP)/i386-unknown-elf-cc
 
 NASM=nasm
@@ -37,20 +46,33 @@ MAXPAGESIZE=0x1000
 LDFLAGS=-z max-page-size=$(MAXPAGESIZE) -T $(LINKERSCRIPT)
 LD=$(CROSSCOMP)/i386-unknown-elf-ld
 
+TASKLINKERSCRIPT=src/utasks/lib/utask.ld
+LDTASKFLAGS=--strip-debug -T $(TASKLINKERSCRIPT)
+
 # QEMU
 PIDFILE=/tmp/qemu.pid
 QEMU_ARGS=-s -S -daemonize -pidfile $(PIDFILE) -machine pc
 
 QUIET = @
 
-.PHONY=clean all image tasks
+.PHONY=clean all
 
-all:  clean tasks image
+all: clean fOS
 
-tasks:
-	echo 'Tasks - Compile into statically linked ELF...'
-	echo $(TASK_OBJ)
-	$(CC) $(CFLAGS) -c $< -o $@
+src/utasks/lib/%.o: src/utasks/lib/%.c
+	$(CC) $(TASKLIBFLAGS) -c $< -o $@
+
+src/utasks/%.o: src/utasks/%.c
+	$(CC) $(UTASKFLAGS) -c $< -o $@
+
+src/utasks/%.elf: src/utasks/%.o
+	$(LD) $(LDTASKFLAGS) -g $(UTASK_LIB) $< -o $@
+
+utasks: $(UTASK_OBJ) $(UTASK_ELF)
+	@echo 'User tasks - Compile into statically linked ELF32s...'
+	@echo $(UTASK_ELF)
+	#$(CC) $(UTASKFLAGS) -c $< -o $@
+	@echo ''
 
 %.o: %.c
 	$(CC) $(CFLAGS) -c $< -o $@
@@ -61,11 +83,21 @@ tasks:
 fOS.elf: $(BOOT_OBJ) $(OBJ)
 	$(LD) $(LDFLAGS) $(BOOT_OBJ) $(OBJ) -o $(TARGET_DIR)/$(TARGET)
 
-fOS.bin: fOS.elf initramfs.tar
+fOS.bin: fOS.elf utasks initramfs.tar
+	@echo 'Creating bootable image'
+	@echo 'Preparing GRUB'
 	mkdir -p $(TARGET_DIR)/isodir/boot/grub
-	cp $(TARGET_DIR)/fOS.elf $(TARGET_DIR)/isodir/boot/fOS.elf
 	cp src/bootloader/multiboot2/grub.cfg $(TARGET_DIR)/isodir/boot/grub/grub.cfg
+	@echo 'Moving kernel into image'
+	cp $(TARGET_DIR)/fOS.elf $(TARGET_DIR)/isodir/boot/fOS.elf
 	grub-mkrescue -o $(TARGET_DIR)/$(TARGET_BIN) $(TARGET_DIR)/isodir/
+	@echo ''
+
+qemu: clean fOS.bin
+	@if [ -f $(PIDFILE) ]; then \
+	    echo "Cerrando proceso QEMU anterior con PID: $$(cat $(PIDFILE))."; \
+	    kill -9 $$(cat $(PIDFILE)) && rm -f $(PIDFILE); \
+	fi
 
 fOS: qemu
 	$(OBJCOPY) --only-keep-debug $(TARGET_DIR)/$(TARGET) $(TARGET_DIR)/$(TARGET_SYM)
@@ -76,12 +108,15 @@ fOS: qemu
 		-ex "set disassembly-flavor intel" \
 		-ex "symbol-file $(TARGET_DIR)/$(TARGET_SYM)"
 
+initramfs.tar:
+	@echo 'Making image directory'
+	mkdir -p $(TARGET_DIR)/isodir
+	@echo 'Moving task ELF32s into image directory'
+	cp src/utasks/*.elf initramfs/
+	tar --format=ustar --verbose --create --file $(TARGET_DIR)/isodir/$@ initramfs/*
+
 catedra:
 	make --directory=src/ gdb
-
-initramfs.tar:
-	mkdir -p $(TARGET_DIR)/isodir
-	tar --format=ustar --verbose --create --file $(TARGET_DIR)/isodir/$@ initramfs/*
 
 seed:
 	RNG=$$(head -c 32 /dev/urandom | shasum -a 256 | cut -c1-16);\
@@ -97,21 +132,20 @@ clean:
 	rm -f src/*.elf
 	rm -f src/*.sym
 	rm -f src/bootloader/multiboot2/*.o
+	rm -f src/elf/*.o
+	rm -f src/fs/*.o
+	rm -f src/ktasks/*.o
+	rm -f src/tareas/*.o
+	rm -f src/utasks/*.o
+	rm -f src/utasks/*.elf
+	rm -f src/utasks/lib/*.o
 	
 	@echo '--- Limpiando $(TARGET_DIR) ---'
 	rm -rf $(TARGET_DIR)/isodir
 	rm -f $(TARGET_DIR)/$(TARGET_SYM)
 	rm -f $(TARGET_DIR)/$(TARGET)
-
 	rm -f $(TARGET_DIR)/*.tsko
 	rm -f $(TARGET_DIR)/*.tsk
 	rm -f $(TARGET_DIR)/tareas/*.d
 	rm -f $(TARGET_DIR)/tareas/*.o
 	@echo ''
-
-qemu: clean fOS.bin
-	@if [ -f $(PIDFILE) ]; then \
-	    echo "Cerrando proceso QEMU anterior con PID: $$(cat $(PIDFILE))."; \
-	    kill -9 $$(cat $(PIDFILE)) && rm -f $(PIDFILE); \
-	fi
-

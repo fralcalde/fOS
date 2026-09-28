@@ -4,8 +4,10 @@
 #include "kassert.h"
 #include "keyboard.h"
 #include "mmu.h"
+#include "sched.h"
 #include "stdio.h"
 #include "string.h"
+#include "tasks.h"
 #include "terminal.h"
 
 #define SEPARATOR '/'
@@ -129,7 +131,7 @@ char *get_specific_fs_path(mountpoint_t *mp, const char *abs_path) {
   return strstr(abs_path, mp->mountpoint) + strlen(mp->mountpoint) + 1;
 }
 
-int open(const char *path, int flags, ...) {
+int vfs_open(const char *path, int flags, ...) {
   mountpoint_t *mountpoint = get_mountpoint(path);
   size_t vfs_id = 0;
 
@@ -166,7 +168,7 @@ int open(const char *path, int flags, ...) {
   return vfs_id;
 }
 
-int close(size_t vfs_fd_id) {
+int vfs_close(size_t vfs_fd_id) {
   file_descriptor_t *vfs_fd = &vfs_open_files[vfs_fd_id];
 
   if (vfs_fd->status == FREE) {
@@ -184,7 +186,7 @@ int close(size_t vfs_fd_id) {
   return fs_close_res;
 }
 
-int read(size_t vfs_fd_id, void *buf, size_t nbytes) {
+int vfs_read(size_t vfs_fd_id, void *buf, size_t nbytes) {
   file_descriptor_t *vfs_fd = &vfs_open_files[vfs_fd_id];
   int bytes_read = 0;
 
@@ -205,7 +207,7 @@ int read(size_t vfs_fd_id, void *buf, size_t nbytes) {
   return bytes_read;
 }
 
-int write(size_t vfs_fd_id, void *buf, size_t nbytes) {
+int vfs_write(size_t vfs_fd_id, void *buf, size_t nbytes) {
   file_descriptor_t *vfs_fd = &vfs_open_files[vfs_fd_id];
   int bytes_written = 0;
 
@@ -225,7 +227,7 @@ int write(size_t vfs_fd_id, void *buf, size_t nbytes) {
   return bytes_written;
 }
 
-int lseek(size_t vfs_fd_id, int offset, int whence) {
+int vfs_lseek(size_t vfs_fd_id, int offset, int whence) {
   file_descriptor_t *vfs_fd = &vfs_open_files[vfs_fd_id];
   int res_offset = 0;
 
@@ -234,4 +236,11 @@ int lseek(size_t vfs_fd_id, int offset, int whence) {
   res_offset = mp->operations->lseek(fs_specific_id, offset, whence);
 
   return res_offset;
+}
+
+size_t vfs_fd_from_task_fd(size_t task_fd) {
+  size_t vfs_fd;
+  task_block_t *tb = &task_blocks[current_task];
+  vfs_fd = tb->open_fds[task_fd];
+  return vfs_fd;
 }

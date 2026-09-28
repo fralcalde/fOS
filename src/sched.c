@@ -81,11 +81,7 @@ uint16_t sched_next_task(void) {
   return GDT_IDX_TASK_IDLE << 3;
 }
 
-uint16_t sched_task_ended(void) {
-  size_t task_id = current_task;
+void sched_deschedule(size_t task_id) {
   kassert(task_id >= 0 && task_id < MAX_TASKS, "Invalid task_id");
-  end_task(task_id);
-
   task_blocks[task_id].state = TASK_SLOT_FREE;
-  return sched_next_task();
 }

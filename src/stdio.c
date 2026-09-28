@@ -3,7 +3,7 @@
 #include "string.h" //strcpy, strcat, memcpy, memset
 #include "tasks.h"
 #include "terminal.h" //putchar
-#include "vfs.h"
+#include "vfs.h"      // write
 #include <stdarg.h>
 #include <stdbool.h>
 #include <stddef.h>
@@ -591,7 +591,7 @@ int vprintf(const char *format, va_list list) {
         specifier = 'u';
         if (altForm) {
           // displayString("0", &chars);
-          chars += write(stdout_fd, "0", 1);
+          chars += vfs_write(stdout_fd, "0", 1);
         }
       }
       if (specifier == 'p') {
@@ -606,7 +606,7 @@ int vprintf(const char *format, va_list list) {
         base = base == 10 ? 17 : base;
         if (altForm) {
           // displayString("0x", &chars);
-          chars += write(stdout_fd, "0x", 2);
+          chars += vfs_write(stdout_fd, "0x", 2);
         }
 
       case 'u': {
@@ -615,56 +615,56 @@ int vprintf(const char *format, va_list list) {
           unsigned int integer = va_arg(list, unsigned int);
           __int_str(integer, intStrBuffer, base, plusSign, spaceNoSign,
                     lengthSpec, leftJustify, zeroPad);
-          chars += write(stdout_fd, intStrBuffer, strlen(intStrBuffer));
+          chars += vfs_write(stdout_fd, intStrBuffer, strlen(intStrBuffer));
           break;
         }
         case 'H': {
           unsigned char integer = (unsigned char)va_arg(list, unsigned int);
           __int_str(integer, intStrBuffer, base, plusSign, spaceNoSign,
                     lengthSpec, leftJustify, zeroPad);
-          chars += write(stdout_fd, intStrBuffer, strlen(intStrBuffer));
+          chars += vfs_write(stdout_fd, intStrBuffer, strlen(intStrBuffer));
           break;
         }
         case 'h': {
           unsigned short int integer = va_arg(list, unsigned int);
           __int_str(integer, intStrBuffer, base, plusSign, spaceNoSign,
                     lengthSpec, leftJustify, zeroPad);
-          chars += write(stdout_fd, intStrBuffer, strlen(intStrBuffer));
+          chars += vfs_write(stdout_fd, intStrBuffer, strlen(intStrBuffer));
           break;
         }
         case 'l': {
           unsigned long integer = va_arg(list, unsigned long);
           __int_str(integer, intStrBuffer, base, plusSign, spaceNoSign,
                     lengthSpec, leftJustify, zeroPad);
-          chars += write(stdout_fd, intStrBuffer, strlen(intStrBuffer));
+          chars += vfs_write(stdout_fd, intStrBuffer, strlen(intStrBuffer));
           break;
         }
         case 'q': {
           unsigned long long integer = va_arg(list, unsigned long long);
           __int_str(integer, intStrBuffer, base, plusSign, spaceNoSign,
                     lengthSpec, leftJustify, zeroPad);
-          chars += write(stdout_fd, intStrBuffer, strlen(intStrBuffer));
+          chars += vfs_write(stdout_fd, intStrBuffer, strlen(intStrBuffer));
           break;
         }
         case 'j': {
           uintmax_t integer = va_arg(list, uintmax_t);
           __int_str(integer, intStrBuffer, base, plusSign, spaceNoSign,
                     lengthSpec, leftJustify, zeroPad);
-          chars += write(stdout_fd, intStrBuffer, strlen(intStrBuffer));
+          chars += vfs_write(stdout_fd, intStrBuffer, strlen(intStrBuffer));
           break;
         }
         case 'z': {
           size_t integer = va_arg(list, size_t);
           __int_str(integer, intStrBuffer, base, plusSign, spaceNoSign,
                     lengthSpec, leftJustify, zeroPad);
-          chars += write(stdout_fd, intStrBuffer, strlen(intStrBuffer));
+          chars += vfs_write(stdout_fd, intStrBuffer, strlen(intStrBuffer));
           break;
         }
         case 't': {
           ptrdiff_t integer = va_arg(list, ptrdiff_t);
           __int_str(integer, intStrBuffer, base, plusSign, spaceNoSign,
                     lengthSpec, leftJustify, zeroPad);
-          chars += write(stdout_fd, intStrBuffer, strlen(intStrBuffer));
+          chars += vfs_write(stdout_fd, intStrBuffer, strlen(intStrBuffer));
           break;
         }
         default:
@@ -680,56 +680,56 @@ int vprintf(const char *format, va_list list) {
           int integer = va_arg(list, int);
           __int_str(integer, intStrBuffer, base, plusSign, spaceNoSign,
                     lengthSpec, leftJustify, zeroPad);
-          chars += write(stdout_fd, intStrBuffer, strlen(intStrBuffer));
+          chars += vfs_write(stdout_fd, intStrBuffer, strlen(intStrBuffer));
           break;
         }
         case 'H': {
           signed char integer = (signed char)va_arg(list, int);
           __int_str(integer, intStrBuffer, base, plusSign, spaceNoSign,
                     lengthSpec, leftJustify, zeroPad);
-          chars += write(stdout_fd, intStrBuffer, strlen(intStrBuffer));
+          chars += vfs_write(stdout_fd, intStrBuffer, strlen(intStrBuffer));
           break;
         }
         case 'h': {
           short int integer = va_arg(list, int);
           __int_str(integer, intStrBuffer, base, plusSign, spaceNoSign,
                     lengthSpec, leftJustify, zeroPad);
-          chars += write(stdout_fd, intStrBuffer, strlen(intStrBuffer));
+          chars += vfs_write(stdout_fd, intStrBuffer, strlen(intStrBuffer));
           break;
         }
         case 'l': {
           long integer = va_arg(list, long);
           __int_str(integer, intStrBuffer, base, plusSign, spaceNoSign,
                     lengthSpec, leftJustify, zeroPad);
-          chars += write(stdout_fd, intStrBuffer, strlen(intStrBuffer));
+          chars += vfs_write(stdout_fd, intStrBuffer, strlen(intStrBuffer));
           break;
         }
         case 'q': {
           long long integer = va_arg(list, long long);
           __int_str(integer, intStrBuffer, base, plusSign, spaceNoSign,
                     lengthSpec, leftJustify, zeroPad);
-          chars += write(stdout_fd, intStrBuffer, strlen(intStrBuffer));
+          chars += vfs_write(stdout_fd, intStrBuffer, strlen(intStrBuffer));
           break;
         }
         case 'j': {
           intmax_t integer = va_arg(list, intmax_t);
           __int_str(integer, intStrBuffer, base, plusSign, spaceNoSign,
                     lengthSpec, leftJustify, zeroPad);
-          chars += write(stdout_fd, intStrBuffer, strlen(intStrBuffer));
+          chars += vfs_write(stdout_fd, intStrBuffer, strlen(intStrBuffer));
           break;
         }
         case 'z': {
           size_t integer = va_arg(list, size_t);
           __int_str(integer, intStrBuffer, base, plusSign, spaceNoSign,
                     lengthSpec, leftJustify, zeroPad);
-          chars += write(stdout_fd, intStrBuffer, strlen(intStrBuffer));
+          chars += vfs_write(stdout_fd, intStrBuffer, strlen(intStrBuffer));
           break;
         }
         case 't': {
           ptrdiff_t integer = va_arg(list, ptrdiff_t);
           __int_str(integer, intStrBuffer, base, plusSign, spaceNoSign,
                     lengthSpec, leftJustify, zeroPad);
-          chars += write(stdout_fd, intStrBuffer, strlen(intStrBuffer));
+          chars += vfs_write(stdout_fd, intStrBuffer, strlen(intStrBuffer));
           break;
         }
         default:
@@ -743,7 +743,7 @@ int vprintf(const char *format, va_list list) {
           kassert(false, "wint_t not implemented");
           // displayCharacter(va_arg(list, wint_t), &chars);
         } else {
-          chars += write(stdout_fd, (char *)va_arg(list, int), 1);
+          chars += vfs_write(stdout_fd, (char *)va_arg(list, int), 1);
         }
 
         break;
@@ -752,7 +752,7 @@ int vprintf(const char *format, va_list list) {
       case 's': {
         char *varg = va_arg(list, char *);
         size_t size = strlen(varg);
-        chars += write(stdout_fd, varg, size);
+        chars += vfs_write(stdout_fd, varg, size);
         break;
       }
 
@@ -818,7 +818,7 @@ int vprintf(const char *format, va_list list) {
         __int_str(floating, intStrBuffer, base, plusSign, spaceNoSign, form,
                   leftJustify, zeroPad);
 
-        chars += write(stdout_fd, intStrBuffer, strlen(intStrBuffer));
+        chars += vfs_write(stdout_fd, intStrBuffer, strlen(intStrBuffer));
 
         floating -= (int)floating;
 
@@ -828,12 +828,12 @@ int vprintf(const char *format, va_list list) {
         intmax_t decPlaces = (intmax_t)(floating + 0.5);
 
         if (precSpec) {
-          chars += write(stdout_fd, ".", 1);
+          chars += vfs_write(stdout_fd, ".", 1);
           __int_str(decPlaces, intStrBuffer, 10, false, false, 0, false, false);
           intStrBuffer[precSpec] = 0;
-          chars += write(stdout_fd, intStrBuffer, strlen(intStrBuffer));
+          chars += vfs_write(stdout_fd, intStrBuffer, strlen(intStrBuffer));
         } else if (altForm) {
-          chars += write(stdout_fd, ".", 1);
+          chars += vfs_write(stdout_fd, ".", 1);
         }
 
         break;
@@ -849,18 +849,18 @@ int vprintf(const char *format, va_list list) {
       }
 
       if (specifier == 'e') {
-        chars += write(stdout_fd, "e+", 2);
+        chars += vfs_write(stdout_fd, "e+", 2);
       } else if (specifier == 'E') {
-        chars += write(stdout_fd, "E+", 2);
+        chars += vfs_write(stdout_fd, "E+", 2);
       }
 
       if (specifier == 'e' || specifier == 'E') {
         __int_str(expo, intStrBuffer, 10, false, false, 2, false, true);
-        chars += write(stdout_fd, intStrBuffer, strlen(intStrBuffer));
+        chars += vfs_write(stdout_fd, intStrBuffer, strlen(intStrBuffer));
       }
 
     } else {
-      chars += write(stdout_fd, &format[i], 1);
+      chars += vfs_write(stdout_fd, &format[i], 1);
     }
   }
 

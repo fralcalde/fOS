@@ -1,0 +1,28 @@
+#include "../unistd.h"
+#include "lib/stdio.h"
+
+#define PAGE_SIZE 4096
+
+void utask_test() {
+  // Reserve some memory
+  char *mem = (char *)syscall_mmap(PAGE_SIZE);
+
+  // Open a file
+  int fd = syscall_open("/initramdisk/initramfs/lorem-ipsum", 0);
+
+  // Read file contents into reserved memory
+  size_t rbytes = syscall_read(fd, mem, PAGE_SIZE);
+
+  // Print
+  printf("%s\n", mem);
+  printf("Bytes read: %zu\n", rbytes);
+
+  while (true)
+    ;
+}
+
+__attribute__((section(".text.main"))) int main(int argc, char *argv[]) {
+  utask_test();
+  syscall_exit();
+  return 0;
+}

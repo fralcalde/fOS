@@ -25,5 +25,5 @@ void sched_enable_task(size_t task_id);
 void sched_init();
 
 uint16_t sched_next_task();
-uint16_t sched_task_ended();
+void sched_deschedule(size_t task_id);
 #endif //  __SCHED_H__
