@@ -237,10 +237,3 @@ int vfs_lseek(size_t vfs_fd_id, int offset, int whence) {
 
   return res_offset;
 }
-
-size_t vfs_fd_from_task_fd(size_t task_fd) {
-  size_t vfs_fd;
-  task_block_t *tb = &task_blocks[current_task];
-  vfs_fd = tb->open_fds[task_fd];
-  return vfs_fd;
-}

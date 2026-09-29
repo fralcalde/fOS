@@ -44,13 +44,19 @@ static unused task_id_t selected_task = 0;
 
 size_t tasks_get_free_gdt_id();
 size_t tasks_get_free_task_id();
+void task_init_fds(size_t task_id);
+size_t create_kernel_task(paddr_t entrypoint);
 size_t create_user_task(vaddr_t entrypoint);
 size_t end_task(task_id_t task_id);
 void tasks_init(void);
 uint32_t get_task_cr3(size_t task_id);
 void select_task(size_t task_id);
+int task_get_vfs_fd(size_t task_id, int task_fd);
+int task_add_open_fd(size_t task_id, int vfs_fd);
+void task_remove_open_fd(size_t task_id, int task_fd);
 void load_initial_task(void);
 void jump_to_task(uint16_t selector);
+
 void sycall_topo(task_block_t *);
 void tasks_syscall_draw(ca *viewport);
 void tasks_screen_update(void);
@@ -58,8 +64,5 @@ void tasks_screen_draw(void);
 void tasks_input_process(uint8_t scancode);
 void tasks_tick(void);
 int tasks_get_current_task();
-
-void syscall_waitchar();
-char syscall_getchar();
 
 #endif //  __TASK_H__

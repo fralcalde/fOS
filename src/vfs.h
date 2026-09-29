@@ -79,6 +79,5 @@ int vfs_close(size_t vfs_fd_id);
 int vfs_read(size_t vfs_fd_id, void *buf, size_t nbytes);
 int vfs_write(size_t vfs_fd_id, void *buf, size_t nbytes);
 int vfs_lseek(size_t vfs_fd_id, int offset, int whence);
-size_t vfs_fd_from_task_fd(size_t task_fd);
 
 #endif // !__VFS_H

@@ -42,7 +42,8 @@ long syscall_handler(long sysc_nr, long arg1, long arg2, long arg3, long arg4,
   case __NR_open:
     const char *open_path = (char *)arg1;
     size_t open_flags = (int)arg2;
-    __res = (long)vfs_open(open_path, open_flags);
+    int open_vfs_fd = (long)vfs_open(open_path, open_flags);
+    __res = task_add_open_fd(current_task, open_vfs_fd);
     break;
 
     // syscall read
@@ -51,7 +52,7 @@ long syscall_handler(long sysc_nr, long arg1, long arg2, long arg3, long arg4,
     // arg2: void *buf
     // arg3: size_t flags
   case __NR_read:
-    size_t read_fd = vfs_fd_from_task_fd((size_t)arg1);
+    size_t read_fd = task_get_vfs_fd(current_task, (size_t)arg1);
     void *read_buf = (void *)arg2;
     size_t read_flags = (size_t)arg3;
     __res = (long)vfs_read(read_fd, read_buf, read_flags);
@@ -63,7 +64,7 @@ long syscall_handler(long sysc_nr, long arg1, long arg2, long arg3, long arg4,
   // arg2: void *buf
   // arg3: size_t nbytes
   case __NR_write:
-    size_t write_fd = vfs_fd_from_task_fd((size_t)arg1);
+    size_t write_fd = task_get_vfs_fd(current_task, (size_t)arg1);
     void *write_buf = (void *)arg2;
     size_t write_nbytes = (size_t)arg3;
     __res = (long)vfs_write(write_fd, write_buf, write_nbytes);
@@ -74,6 +75,8 @@ long syscall_handler(long sysc_nr, long arg1, long arg2, long arg3, long arg4,
     // arg1: size_t vfs_fd_id
   case __NR_close:
     size_t close_fd = (size_t)arg1;
+    size_t close_vfs_fd = task_get_vfs_fd(current_task, close_fd);
+    task_remove_open_fd(current_task, close_fd);
     __res = (long)vfs_close(close_fd);
     break;
 

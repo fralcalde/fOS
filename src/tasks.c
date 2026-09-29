@@ -22,7 +22,6 @@
 #include "terminal.h"
 #include "tss.h"
 #include "types.h"
-#include "utasks/utask_test.h"
 
 void tasks_screen_draw();
 
@@ -51,21 +50,40 @@ size_t tasks_get_free_task_id() {
   return i;
 }
 
+void task_init_fds(size_t task_id) {
+  task_block_t *tb = &task_blocks[task_id];
+
+  // Set all open fds to -1
+  memset(tb->open_fds, -1, TASKS_MAX_OPEN_FILES);
+  // Reserve memory for each file's path.
+  char *task_path = mmu_kmalloc(VFS_PATH_LENGTH);
+
+  // Add standard input
+  sprintf(task_path, "/dev/tasks/task%zu/stdin", task_id);
+  int fd_stdin = vfs_open(task_path, 0);
+  tb->open_fds[STDIN_FILENO] = fd_stdin;
+
+  // Clean path so we don't have any garbage in it
+  memset(task_path, '\0', VFS_PATH_LENGTH);
+
+  // Standard output
+  sprintf(task_path, "/dev/tasks/task%zu/stdout", task_id);
+  int fd_stdout = vfs_open(task_path, 0);
+  tb->open_fds[STDOUT_FILENO] = fd_stdout;
+
+  mmu_kpffree((vaddr_t)task_path);
+}
+
 size_t create_kernel_task(paddr_t addr) {
   size_t gdt_id = tasks_get_free_gdt_id();
   size_t task_id = tasks_get_free_task_id();
   task_block_t *tb = task_blocks + task_id;
 
+  // A kernel task is the kernel itself. We don't need to map it, nor create a
+  // new page directory.
+
   tss_tasks[task_id] = tss_create_kernel_task(addr);
   gdt[gdt_id] = tss_gdt_entry_for_task(&tss_tasks[task_id]);
-
-  char *task_path = mmu_kmalloc(VFS_PATH_LENGTH);
-  // Standard input
-  sprintf(task_path, "/dev/tasks/task%zu/stdin", task_id);
-  int fd_stdin = vfs_open(task_path, 0);
-  // Standard output
-  sprintf(task_path, "/dev/tasks/task%zu/stdout", task_id);
-  int fd_stdout = vfs_open(task_path, 0);
 
   // Task block
   tb->id = task_id;
@@ -76,10 +94,9 @@ size_t create_kernel_task(paddr_t addr) {
   tb->entry = (vaddr_t)addr;
   tb->vspace_bitmap = NULL; // Not used by kernel
   tb->used_pages = 0;       // TODO: See how many we use at task creation.
-  tb->open_fds[STDIN_FILENO] = fd_stdin;
-  tb->open_fds[STDOUT_FILENO] = fd_stdout;
 
-  mmu_kpffree((vaddr_t)task_path);
+  task_init_fds(task_id);
+
   return task_id;
 }
 
@@ -98,14 +115,6 @@ size_t create_user_task(vaddr_t entry) {
   tss_tasks[task_id] = tss_create_user_task(cr3, entry);
   gdt[gdt_id] = tss_gdt_entry_for_task(&tss_tasks[task_id]);
 
-  char *task_path = mmu_kmalloc(VFS_PATH_LENGTH);
-  // Standard input
-  sprintf(task_path, "/dev/tasks/task%zu/stdin", task_id);
-  int fd_stdin = vfs_open(task_path, 0);
-  // Standard output
-  sprintf(task_path, "/dev/tasks/task%zu/stdout", task_id);
-  int fd_stdout = vfs_open(task_path, 0);
-
   // Task block
   tb->id = task_id;
   tb->selector = gdt_id << 3;
@@ -115,10 +124,9 @@ size_t create_user_task(vaddr_t entry) {
   tb->entry = entry;
   tb->vspace_bitmap = (byte *)vspace_bitmap;
   tb->used_pages = 2; // TODO:Check how much memory we use at task creation.
-  tb->open_fds[STDIN_FILENO] = fd_stdin;
-  tb->open_fds[STDOUT_FILENO] = fd_stdout;
 
-  mmu_kpffree((vaddr_t)task_path);
+  task_init_fds(task_id);
+
   return task_id;
 }
 
@@ -191,6 +199,36 @@ void tasks_init(void) {
 uint32_t get_task_cr3(size_t task_id) { return tss_tasks[task_id].cr3; }
 
 void select_task(size_t task_id) { selected_task = task_id; }
+
+int task_get_vfs_fd(size_t task_id, int task_fd) {
+  int vfs_fd = -1;
+  task_block_t *tb = &task_blocks[current_task];
+  vfs_fd = tb->open_fds[task_fd];
+  return vfs_fd;
+}
+
+int task_add_open_fd(size_t task_id, int vfs_fd) {
+  int task_fd = -1;
+  task_block_t *tb = &task_blocks[task_id];
+  int *open_fds = tb->open_fds;
+
+  for (size_t i = 0; i < TASKS_MAX_OPEN_FILES; i++) {
+    int fd = tb->open_fds[i];
+    if (fd == -1) {
+      tb->open_fds[i] = vfs_fd;
+      task_fd = i;
+    }
+  }
+
+  kassert(task_fd != -1, "The task exceeded TASKS_MAX_OPEN_FILES");
+
+  return task_fd;
+}
+
+void task_remove_open_fd(size_t task_id, int task_fd) {
+  task_block_t *tb = &task_blocks[task_id];
+  tb->open_fds[task_fd] = -1;
+}
 
 // Load into task register the initial task
 void load_initial_task() {
