@@ -33,7 +33,7 @@ UTASKFLAGS=-Wall -Wextra -pedantic -std=c99 -m32 -march=i386 \
   -ffreestanding -g
 
 TASKLINKERSCRIPT=src/utasks/lib/utask.ld
-LDTASKFLAGS=--strip-debug -T $(TASKLINKERSCRIPT)
+LDTASKFLAGS= #-T $(TASKLINKERSCRIPT)
 
 TARGET=fOS.elf
 TARGET_BIN=fOS.bin

@@ -32,6 +32,10 @@ void utask_test() {
 
 __attribute__((section(".text.main"))) int main(int argc, char *argv[]) {
   utask_test();
-  syscall_exit();
   return 0;
+}
+
+void _start() {
+  int res = main(0, NULL);
+  syscall_exit();
 }
