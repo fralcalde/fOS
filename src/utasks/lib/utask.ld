@@ -1,12 +1,17 @@
 ENTRY(.text.main)
 
 SECTIONS {
-		. = 0x8010000;
+	. = 0x8010000;
 
-    .text :
-    {
-        *(.text.main);
-        *(.text*);
-    }
+	.text :
+	{
+		*(.text.main);
+		*(.text*);
+	}
+
+	.* :
+	{
+		*(.*);
+	}
 }
 
