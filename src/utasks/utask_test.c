@@ -30,7 +30,7 @@ void utask_test() {
     ;
 }
 
-__attribute__((section(".text.main"))) int main(int argc, char *argv[]) {
+int main(int argc, char *argv[]) {
   utask_test();
   return 0;
 }
