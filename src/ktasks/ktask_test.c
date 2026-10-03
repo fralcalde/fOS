@@ -76,7 +76,7 @@ void ktask_elf_test() {
   // Read the file from the RAMDISK.
   // We don't have a way to know the file size yet... I just get it from the
   // host machine's file system.
-  size_t file_size = 18 * PAGE_SIZE;
+  size_t file_size = 19 * PAGE_SIZE;
   void *file = mmu_kmalloc(file_size);
   memset(file, '\0', file_size);
   int fd = vfs_open("/initramdisk/initramfs/utask_test.elf", 0);

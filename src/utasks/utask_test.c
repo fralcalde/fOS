@@ -1,4 +1,5 @@
 #include "../unistd.h"
+#include "lib/malloc.h"
 #include "lib/stdio.h"
 
 #define PAGE_SIZE 4096
@@ -17,12 +18,24 @@ void utask_test() {
   printf("%s\n", mem);
   printf("Bytes read: %zu\n", rbytes);
 
+  // Reserve some memory with malloc
+  char *mem2 = malloc(8);
+  mem2 = "Termine.";
+  printf("%s\n", mem2);
+
+  // Free the memory
+  free(mem2);
+
   while (true)
     ;
 }
 
-__attribute__((section(".text.main"))) int main(int argc, char *argv[]) {
+int main(int argc, char *argv[]) {
   utask_test();
-  syscall_exit();
   return 0;
+}
+
+void _start() {
+  int res = main(0, NULL);
+  syscall_exit();
 }
