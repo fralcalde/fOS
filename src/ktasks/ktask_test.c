@@ -90,7 +90,7 @@ void ktask_elf_test() {
   select_task(task_id);
 
   for (size_t i = 0;; i++) {
-    if (i % 100000000 == 0) {
+    if (i % 10000000 == 0) {
       syscall_write(1, "k", 1);
     }
   }
@@ -102,4 +102,38 @@ void ktask_syscall_test() {
   while (true) {
     syscall_write(1, "un string jej", 10);
   }
+}
+
+void ktask_lseek_test() {
+  char *data = mmu_kmalloc(32);
+  int fd = vfs_open("/random-file", 0);
+  char *text = "Some text in the file.";
+  size_t len = strlen(text);
+  int offset = 0;
+
+  memset(data, '\0', 32);
+  vfs_write(fd, text, len);
+  vfs_read(fd, data, len);
+  printf("Reading: %s\n", data);
+
+  offset = 5;
+  memset(data, '\0', 32);
+  vfs_lseek(fd, offset, SEEK_SET);
+  vfs_read(fd, data, len - offset);
+  printf("SEEK_SET offset 5: %s\n", data);
+
+  memset(data, '\0', 32);
+  offset = -5;
+  vfs_lseek(fd, offset, SEEK_CUR);
+  vfs_read(fd, data, 5);
+  printf("SEEK_CUR offset -5: %s\n", data);
+
+  memset(data, '\0', 32);
+  offset = -5;
+  vfs_lseek(fd, offset, SEEK_END);
+  vfs_read(fd, data, 5);
+  printf("SEEK_END offset -5: %s\n", data);
+
+  while (true)
+    ;
 }
