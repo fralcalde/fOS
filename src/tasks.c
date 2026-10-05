@@ -172,7 +172,7 @@ size_t end_task(task_id_t task_id) {
 void tasks_init(void) {
   size_t task_id = 0;
   // Initialize tasks' mountpoint
-  vfs_mount("ignored", "/dev/tasks", "ramfs");
+  // vfs_mount("ignored", "/dev/tasks", "ramfs");
   // Dibujamos la interfaz principal
   // tasks_screen_draw();
 
@@ -192,6 +192,9 @@ void tasks_init(void) {
   // task_id = create_task(TASK_ASH_CODE_START);
   // sched_enable_task(task_id);
   task_id = create_kernel_task((paddr_t)&ktask_elf_test);
+  sched_enable_task(task_id);
+
+  task_id = create_kernel_task((paddr_t)&ktask_lseek_test);
   sched_enable_task(task_id);
   select_task(task_id);
 }
@@ -348,7 +351,12 @@ void tasks_input_process(uint8_t scancode) {
   // If user presses 'Tab' select next task
   if (kb_get_kscancode(scancode) == KEY_TAB) {
     selected_task = (selected_task + 1) % MAX_TASKS;
+    sel_tb = &task_blocks[selected_task];
     terminal_clear();
+
+    // FIXME: Probably impacting performance when the stdout grows too much.
+    // We just need to read enough to fill the screen with the last output.
+    vfs_lseek(sel_tb->open_fds[STDOUT_FILENO], 0, SEEK_SET);
     return;
   }
 

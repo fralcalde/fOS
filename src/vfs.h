@@ -1,17 +1,37 @@
+/** \file vfs.h
+ *  \brief Virtual file system.
+ *
+ *  Provides an abstraction layer for files.
+ */
 #ifndef __VFS_H
 #define __VFS_H
 
 #include "types.h"
 
+/** \def VFS_TYPE_LENGTH The maximum number of characters the name of a file
+ * system type can have
+ * \def VFS_PATH_LENGTH The maximum number of characters a path can use.
+ * \def MAX_MOUNTPOINTPS The maximum number of mountpoints the VFS supports.
+ * \def MAX_OPENED_FILES The maximum number of open files the VFS supports at a
+ * time.
+ */
 #define VFS_TYPE_LENGTH 32
 #define VFS_PATH_LENGTH 64
 #define MAX_MOUNTPOINTS 32
 #define MAX_OPENED_FILES 64
 
-// Seek modes
-#define SEEK_SET 0 // Set 'current' to 'offset'.
-#define SEEK_CUR 1 // Add 'offset' and 'current'.
-#define SEEK_END 2 // Set 'current' to 'offset' from 'end'.
+/** \def SEEK_SET
+ * \brief The file offset is set to the given offset.
+ *
+ * \def SEEK_CUR
+ * \brief The file offset is set to the current location plus the given offset.
+ *
+ * \def SEEK_END
+ * \brief The file offset is set to the size of the file plus the given offset.
+ */
+#define SEEK_SET 0
+#define SEEK_CUR 1
+#define SEEK_END 2
 
 // Pre-defined mountpoints:
 // 		Mountpoint for keyboard.
@@ -36,14 +56,15 @@ typedef enum {
   USED,
 } vfs_fd_status;
 
-// Pointers to the functions that handle each operation.
-// This struct should be different for each "file format".
+/** \struct fs_operations_t
+ * \brief Pointers to the specific file system functions
+ */
 typedef struct {
   int (*open)(const char *path, int flags, ...);
   int (*close)(int file_desriptor);
   size_t (*read)(int file_descriptor, void *read_buffer, size_t nbytes);
   size_t (*write)(int file_descriptor, const void *write_buffer, size_t nbytes);
-  int (*lseek)(int file_descriptor, int offset, int whence);
+  size_t (*lseek)(int file_descriptor, int offset, int whence);
 } fs_operations_t;
 
 // Mountpoints.
@@ -78,6 +99,6 @@ int vfs_open(const char *path, int flags, ...);
 int vfs_close(size_t vfs_fd_id);
 int vfs_read(size_t vfs_fd_id, void *buf, size_t nbytes);
 int vfs_write(size_t vfs_fd_id, void *buf, size_t nbytes);
-int vfs_lseek(size_t vfs_fd_id, int offset, int whence);
+int vfs_lseek(size_t vfs_fd_id, int offset, int whence); // long seek
 
 #endif // !__VFS_H

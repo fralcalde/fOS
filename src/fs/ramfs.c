@@ -73,3 +73,34 @@ size_t ramfs_write(int fd, const void *buf, size_t nbytes) {
   }
   return nbytes;
 }
+
+size_t ramfs_lseek(int fs_specific_id, int offset, int whence) {
+  ramfs_fd_t *fd = &files[fs_specific_id];
+  size_t res = -1;
+
+  // FIXME: The file 'mode' should define which offset we set.
+  switch (whence) {
+  case SEEK_SET:
+    fd->read_buf = offset;
+    fd->write_buf = offset;
+    res = offset;
+    break;
+
+  case SEEK_CUR:
+    res = fd->read_buf + offset;
+    fd->read_buf += offset;
+    fd->write_buf += offset;
+    break;
+
+  case SEEK_END:
+    fd->write_buf = fd->file_size + offset;
+    fd->read_buf = fd->file_size + offset;
+    res = fd->file_size + offset;
+    break;
+
+  default:
+    return ERROR;
+  }
+
+  return res;
+}
