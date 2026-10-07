@@ -26,8 +26,11 @@ void utask_test() {
   // Free the memory
   free(mem2);
 
-  while (true)
-    ;
+  for (size_t i = 0;; i++) {
+    if (i % 1000000 == 0) {
+      printf("u");
+    }
+  }
 }
 
 int main(int argc, char *argv[]) {

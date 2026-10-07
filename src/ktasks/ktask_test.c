@@ -106,7 +106,7 @@ void ktask_syscall_test() {
 
 void ktask_lseek_test() {
   char *data = mmu_kmalloc(32);
-  int fd = vfs_open("/random-file", 0);
+  int fd = vfs_open("/random-file", O_RDWR);
   char *text = "Some text in the file.";
   size_t len = strlen(text);
   int offset = 0;

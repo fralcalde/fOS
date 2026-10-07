@@ -26,6 +26,7 @@ int ramfs_open(const char *path, int flags, ...) {
 
   files[i].status = USED;
   files[i].id = i;
+  files[i].flags = flags;
   files[i].file_addr = (paddr_t)mmu_kmalloc(PAGE_SIZE);
   files[i].file_size = 0;
   files[i].read_buf = 0;
@@ -60,6 +61,17 @@ size_t ramfs_read(int fd, void *buf, size_t nbytes) {
 size_t ramfs_write(int fd, const void *buf, size_t nbytes) {
   ramfs_fd_t *f = &files[fd];
 
+  // If the file is not open in any of the write modes.
+  if ((f->flags & (O_WRONLY | O_RDWR)) == 0) {
+    return 0;
+  }
+
+  // If the file is open in APPEND mode we set the write pointer to the end of
+  // the file befor any operations.
+  if ((f->flags & O_APPEND) != 0) {
+    f->write_buf = f->file_size;
+  }
+
   kassert(
       f->write_buf + nbytes < PAGE_SIZE,
       "RAMFS: File run out of space! And expanding it is not supported yet.");
@@ -71,6 +83,7 @@ size_t ramfs_write(int fd, const void *buf, size_t nbytes) {
   if (f->write_buf > f->file_size) {
     f->file_size = f->write_buf;
   }
+
   return nbytes;
 }
 

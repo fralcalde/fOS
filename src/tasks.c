@@ -60,7 +60,7 @@ void task_init_fds(size_t task_id) {
 
   // Add standard input
   sprintf(task_path, "/dev/tasks/task%zu/stdin", task_id);
-  int fd_stdin = vfs_open(task_path, 0);
+  int fd_stdin = vfs_open(task_path, O_RDWR | O_APPEND);
   tb->open_fds[STDIN_FILENO] = fd_stdin;
 
   // Clean path so we don't have any garbage in it
@@ -68,7 +68,7 @@ void task_init_fds(size_t task_id) {
 
   // Standard output
   sprintf(task_path, "/dev/tasks/task%zu/stdout", task_id);
-  int fd_stdout = vfs_open(task_path, 0);
+  int fd_stdout = vfs_open(task_path, O_RDWR | O_APPEND);
   tb->open_fds[STDOUT_FILENO] = fd_stdout;
 
   mmu_kpffree((vaddr_t)task_path);

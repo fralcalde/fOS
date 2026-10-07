@@ -20,6 +20,26 @@
 #define MAX_MOUNTPOINTS 32
 #define MAX_OPENED_FILES 64
 
+// File opening flag definitions
+/** \def O_RDONLY
+ * \brief Read only access.
+ *
+ * \def O_WRONLY
+ * \brief Write only access.
+ *
+ * \def O_RDWR
+ * \brief Read/Write access.
+ */
+#define O_RDONLY 0
+#define O_WRONLY 1
+#define O_RDWR 1 << 1
+
+/** \def O_APPEND
+ * \brief Write always moves the write pointer to the end of the file
+ * before writing.
+ */
+#define O_APPEND 1 << 2
+
 /** \def SEEK_SET
  * \brief The file offset is set to the given offset.
  *
@@ -68,6 +88,9 @@ typedef struct {
 } fs_operations_t;
 
 // Mountpoints.
+/** \struct mountpoint_t
+ * \brief Mountpoint definition.
+ */
 typedef struct {
   char fs_type[VFS_TYPE_LENGTH];
   char device[VFS_PATH_LENGTH]; // Never used... Maybe some day :)
@@ -76,17 +99,18 @@ typedef struct {
 } mountpoint_t;
 
 // File descriptors.
+/** \struct file_descriptor_t
+ * \brief File descriptor definition.
+ */
 typedef struct {
-  // USED file descriptor?
-  // FREE file descriptor?
-  vfs_fd_status status;
-  int fs_file_id; // File system specific identification.
-  mountpoint_t *mountpoint;
-  char filename[VFS_PATH_LENGTH];
-  size_t buf_read_pos;
-  size_t buf_write_pos;
-  size_t file_size;
-  char *file_buffer;
+  vfs_fd_status status;           ///< Is this slot FREE or USED?
+  int fs_file_id;                 ///< id in the specific impl of the FS.
+  uint32_t flags;                 ///< File mode flags.
+  mountpoint_t *mountpoint;       ///< The mountpoint it belongs to.
+  char filename[VFS_PATH_LENGTH]; ///< The complete PATH of the file.
+  size_t buf_read_pos;            ///< Position of the read pointer in the file.
+  size_t buf_write_pos; ///< Position of the write pointer in the file.
+  size_t file_size;     ///< File size.
 } file_descriptor_t;
 
 void vfs_init(void);

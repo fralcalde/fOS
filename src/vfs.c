@@ -140,12 +140,12 @@ int vfs_open(const char *path, int flags, ...) {
 
   vfs_open_files[vfs_id] = (file_descriptor_t){
       .status = USED,
+      .flags = flags,
       .fs_file_id = fs_specific_id,
       .mountpoint = mountpoint,
       .buf_read_pos = 0,
       .buf_write_pos = 0,
       .file_size = 0,
-      .file_buffer = 0,
   };
 
   strcpy(vfs_open_files[vfs_id].filename, path);
@@ -204,7 +204,7 @@ int vfs_write(size_t vfs_fd_id, void *buf, size_t nbytes) {
   int fs_specific_id = vfs_fd->fs_file_id;
   bytes_written = mp->operations->write(fs_specific_id, buf, nbytes);
 
-  vfs_fd->buf_write_pos += nbytes;
+  vfs_fd->buf_write_pos += bytes_written;
   if (vfs_fd->buf_write_pos > vfs_fd->file_size) {
     vfs_fd->file_size = vfs_fd->buf_write_pos;
   }

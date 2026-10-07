@@ -9,6 +9,7 @@
 typedef struct {
   vfs_fd_status status;
   size_t id;
+  uint32_t flags;
   paddr_t file_addr;
   size_t file_size;
   size_t read_buf;
