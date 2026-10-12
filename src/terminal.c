@@ -11,6 +11,8 @@
 
 #define NEWLINE '\n'
 #define BACKSPACE '\b'
+#define TAB '\t'
+#define TAB_SPACES 4
 
 /* Hardware text mode color constants. */
 enum vga_color {
@@ -98,6 +100,10 @@ void terminal_putchar(char c) {
     terminal_putentryat(' ', terminal_color, terminal_column, terminal_row);
     break;
 
+  case TAB:
+    terminal_column = next_tab_stop(terminal_column);
+    break;
+
   default:
     terminal_putentryat(c, terminal_color, terminal_column, terminal_row);
     if (++terminal_column == VGA_WIDTH) {
@@ -134,6 +140,12 @@ void terminal_scroll() {
 }
 
 void terminal_clear() { terminal_initialize(); }
+
+size_t next_tab_stop(size_t column) {
+  // WARN: "x / TAB_SPACES * TAB_SPACES" DOES NOT EQUAL "x * 1"!!
+  // because the '/' operator cuts the floating point part.
+  return (column + TAB_SPACES) / TAB_SPACES * TAB_SPACES;
+}
 
 //  _._     _,-'""`-._
 // (,-.`._,'(       |\`-/|
