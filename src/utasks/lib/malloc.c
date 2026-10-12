@@ -55,7 +55,9 @@ void *malloc(size_t nbytes) {
         // Bigger block. We use the end of the block and update the header's
         // size variable with the new (smaller) size.
         p->s.size -= nunits;
-        p = (Header *)((size_t)p + p->s.size);
+        // p = (Header *)((size_t)p + p->s.size); // This is wrong because we
+        // want the size in blocks, not in bytes.
+        p += p->s.size;
         p->s.size = nunits;
       }
 
