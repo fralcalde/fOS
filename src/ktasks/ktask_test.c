@@ -137,3 +137,25 @@ void ktask_lseek_test() {
   while (true)
     ;
 }
+
+void ktask_launch_shell() {
+  // Read the file from the RAMDISK.
+  // We don't have a way to know the file size yet... I just get it from the
+  // host machine's file system.
+  size_t file_size = 12 * PAGE_SIZE;
+  void *file = mmu_kmalloc(file_size);
+  memset(file, '\0', file_size);
+  int fd = vfs_open("/initramdisk/initramfs/ashell.elf", 0);
+  vfs_read(fd, file, file_size);
+
+  print_eheader((Elf32_Ehdr *)file);
+  print_pheaders((Elf32_Ehdr *)file);
+
+  size_t task_id = launch_elf(file);
+  sched_enable_task(task_id);
+  select_task(task_id);
+
+  while (true)
+    ;
+  syscall_exit();
+}

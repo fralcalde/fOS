@@ -23,7 +23,7 @@ MAXPAGESIZE=0x1000
 LDFLAGS=-z max-page-size=$(MAXPAGESIZE) -T $(LINKERSCRIPT)
 
 # Tasks
-UTASK_ELF=src/utasks/utask_test.elf  #src/shell/ash.o
+UTASK_ELF=src/utasks/utask_test.elf src/utasks/ashell.elf
 UTASK_OBJ=src/utasks/lib/stdio.o src/utasks/lib/string.o src/utasks/lib/malloc.o
 UTASK_LIB=src/unistd.o src/errno.o src/arith64.o src/utasks/lib/string.o \
 					src/utasks/lib/stdio.o src/utasks/lib/malloc.o

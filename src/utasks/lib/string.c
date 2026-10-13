@@ -1,6 +1,7 @@
 #include "string.h"
 #include "../../defines.h"
 #include "../../unistd.h"
+#include "malloc.h"
 
 /**
  * memset asigna el valor c a un rango de memoria interpretado
@@ -187,6 +188,7 @@ end:
  * @src. Source string.
  * @delim. Delimiter characters.
  * @return char pointer to a string representing the token.
+ * @warn Uses malloc.
  */
 char *strtok(char *src, const char *delim) {
   char *token;
@@ -198,7 +200,7 @@ char *strtok(char *src, const char *delim) {
 
   // Scan leading delimiters
   token_size = strspn(src, delim);
-  token = (char *)syscall_mmap(token_size / PAGE_SIZE + 1);
+  token = (char *)malloc(token_size);
   memcpy(token, src, token_size + 1);
   *(token + token_size) = '\0';
 

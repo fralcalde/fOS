@@ -179,22 +179,8 @@ void tasks_init(void) {
   // Creamos las tareas
   // task_id = create_kernel_task((paddr_t)&ktask_elf_test);
   // sched_enable_task(task_id);
-  // task_id = create_kernel_task((paddr_t)&ktask_test2);
-  // sched_enable_task(task_id);
-  // task_id = create_task((paddr_t)&utask_test);
-  // sched_enable_task(task_id);
-  // task_id = create_task(task_ash_code_start);
-  // sched_enable_task(task_id);
-  // task_id = create_task(TASK_A_CODE_START);
-  // sched_enable_task(task_id);
-  // task_id = create_task(TASK_B_CODE_START);
-  // sched_enable_task(task_id);
-  // task_id = create_task(TASK_ASH_CODE_START);
-  // sched_enable_task(task_id);
-  task_id = create_kernel_task((paddr_t)&ktask_elf_test);
-  sched_enable_task(task_id);
 
-  task_id = create_kernel_task((paddr_t)&ktask_lseek_test);
+  task_id = create_kernel_task((paddr_t)&ktask_launch_shell);
   sched_enable_task(task_id);
   select_task(task_id);
 }
