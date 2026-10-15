@@ -102,3 +102,41 @@ size_t ustar_write(int file_descriptor, const void *buf, size_t nbytes) {
   kassert(false, "USTAR: Writing is not supported.");
   return 0;
 }
+
+void ustar_stat(const char *path, stat_t *statbuf) {
+  ustar_header_t *f_header = tar_file_lookup(path);
+  size_t file_size = octascii2dec(f_header->file_size, 12);
+
+  statbuf->status = FREE;
+  statbuf->fs_file_id = -1;
+  statbuf->flags = 0;
+  statbuf->mountpoint = NULL;
+  strcpy(statbuf->filename, path);
+  statbuf->buf_read_pos = 0;
+  statbuf->buf_write_pos = 0;
+  statbuf->file_size = file_size;
+}
+
+void ustar_fstat(int file_descriptor, stat_t *statbuf) {
+  ustar_header_t *f_header = (ustar_header_t *)file_descriptor;
+  size_t file_size = octascii2dec(f_header->file_size, 12);
+  char tar_filename[256];
+  memset(tar_filename, '\0', 256);
+
+  if (f_header->file_name_prefix[0] == '\0') {
+    // We need to merge the two strings
+    strcpy(tar_filename, f_header->file_name_prefix);
+    strcat(tar_filename, f_header->file_name);
+  } else {
+    strcpy(tar_filename, f_header->file_name);
+  }
+
+  statbuf->status = FREE;
+  statbuf->fs_file_id = file_descriptor;
+  statbuf->flags = 0;
+  statbuf->mountpoint = NULL;
+  strcpy(statbuf->filename, tar_filename);
+  statbuf->buf_read_pos = 0;
+  statbuf->buf_write_pos = 0;
+  statbuf->file_size = file_size;
+}

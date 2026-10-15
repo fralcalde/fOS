@@ -117,3 +117,31 @@ size_t ramfs_lseek(int fs_specific_id, int offset, int whence) {
 
   return res;
 }
+
+/** \warn The problem with this function is that we don't keep track of
+ * 'existing files'. We just open new ones everytime... So there's no way to
+ * implement it.
+ */
+void ramfs_stat(const char *path, stat_t *statbuf) {
+  kassert(false, "ramfs: stat not implemented.");
+}
+
+void ramfs_fstat(int fs_specific_id, stat_t *statbuf) {
+  ramfs_fd_t *f = &files[fs_specific_id];
+
+  statbuf->status = f->status;
+  statbuf->fs_file_id = f->id;
+  statbuf->flags = f->flags;
+  statbuf->mountpoint = NULL;
+
+  // char *filename = mmu_kmalloc(VFS_PATH_LENGTH);
+  // sprintf(filename, "%zu", f->file_addr);
+  // strcpy(statbuf->filename, filename);
+  // mmu_kpffree((vaddr_t)filename);
+  memset(statbuf->filename, '\0', VFS_PATH_LENGTH);
+  *(size_t *)statbuf->filename = f->file_addr;
+
+  statbuf->file_size = f->file_size;
+  statbuf->buf_read_pos = f->read_buf;
+  statbuf->buf_write_pos = f->write_buf;
+}

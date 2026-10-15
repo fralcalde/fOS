@@ -8,18 +8,54 @@
 #include "../vfs.h"
 #include <stdbool.h>
 
+void wait_for_enter() {
+  char *input = mmu_kmalloc(1);
+  while (*input != '\n') {
+    vfs_read(STDIN_FILENO, input, 1);
+  }
+  mmu_kpffree((vaddr_t)input);
+}
+
 void ktask_file_test() {
   // File testing!!
+
+  printf("This kernel task performs some file tests.\n"
+         "First let's try opening a file and reading only 32 bytes of data "
+         "from it.\n");
 
   // Reading file from initramdisk.
   char *data = mmu_kmalloc(32);
   memset(data, '\0', 32);
-  int fd = vfs_open("/initramdisk/initramfs/lorem-ipsum", 0);
+  int fd = vfs_open("/initramdisk/initramfs/lorem-ipsum", O_RDONLY);
   vfs_read(fd, data, 31);
   printf(
       "Reading 32 bytes from file /initramdisk/initramfs/lorem-ipsum: \n%s\n",
       data);
+  printf("Press enter to continue...\n");
+  wait_for_enter();
+
+  printf("Now let's try to read some file stats:\n");
+  // ustar_fstat testing
+  stat_t *lorem_stat = mmu_kmalloc(sizeof(stat_t));
+  vfs_fstat(fd, lorem_stat);
+
+  printf("fstat returned: \n");
+  printf("\tstatus: %i\n", lorem_stat->status);
+  printf("\tfs_file_id: %i\n", lorem_stat->fs_file_id);
+  printf("\tflags: %b\n", lorem_stat->flags);
+  printf("\tfile_size: %zu\n", lorem_stat->file_size);
+  printf("\n");
+  printf("Press enter to continue...\n");
+  wait_for_enter();
+
+  printf("Now that we know the file size we can read the whole thing:\n");
+  memset(data, '\0', PAGE_SIZE - 1);
+  vfs_read(fd, data, lorem_stat->file_size);
+  printf("%s\n", data);
+
   mmu_kpffree((vaddr_t)data);
+  printf("Press enter to continue...\n");
+  wait_for_enter();
 
   // Reading from terminal
   char *terminal = mmu_kmalloc(80 * 5);
@@ -155,7 +191,9 @@ void ktask_launch_shell() {
   sched_enable_task(task_id);
   select_task(task_id);
 
-  while (true)
-    ;
+  task_id = launch_elf(file);
+  sched_enable_task(task_id);
+  select_task(task_id);
+
   syscall_exit();
 }
