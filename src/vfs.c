@@ -54,6 +54,8 @@ int vfs_mount(char *device, char *target, char *fs_type) {
     mountpoints[i].operations->write = &ramfs_write;
     mountpoints[i].operations->close = &ramfs_close;
     mountpoints[i].operations->lseek = &ramfs_lseek;
+    mountpoints[i].operations->stat = &ramfs_stat;
+    mountpoints[i].operations->fstat = &ramfs_fstat;
   }
 
   if (strcmp(fs_type, "ustar")) {
@@ -62,6 +64,8 @@ int vfs_mount(char *device, char *target, char *fs_type) {
     mountpoints[i].operations->write = &ustar_write;
     mountpoints[i].operations->close = &ustar_close;
     mountpoints[i].operations->lseek = NULL;
+    mountpoints[i].operations->stat = &ustar_stat;
+    mountpoints[i].operations->fstat = &ustar_fstat;
   }
 
   if (strcmp(fs_type, "keyboard")) {
@@ -221,4 +225,15 @@ int vfs_lseek(size_t vfs_fd_id, int offset, int whence) {
   res_offset = mp->operations->lseek(fs_specific_id, offset, whence);
 
   return res_offset;
+}
+
+void vfs_stat(const char *path, stat_t *statbuf) {
+  mountpoint_t *m = get_mountpoint(path);
+  m->operations->stat(path, statbuf);
+}
+
+void vfs_fstat(size_t vfs_fd_id, stat_t *statbuf) {
+  file_descriptor_t *fd = &vfs_open_files[vfs_fd_id];
+  int specific_fd = fd->fs_file_id;
+  fd->mountpoint->operations->fstat(specific_fd, statbuf);
 }

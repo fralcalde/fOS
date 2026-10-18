@@ -76,6 +76,13 @@ typedef enum {
   USED,
 } vfs_fd_status;
 
+/** \struct stat_t
+ * \brief The structure returned by the stat syscall
+ * For now it's just the VFS' file descriptor structure.
+ * \warn The mountpoint member points to a kernel memory region.
+ */
+typedef struct file_descriptor_t stat_t; // Forward declaration
+
 /** \struct fs_operations_t
  * \brief Pointers to the specific file system functions
  */
@@ -85,6 +92,8 @@ typedef struct {
   size_t (*read)(int file_descriptor, void *read_buffer, size_t nbytes);
   size_t (*write)(int file_descriptor, const void *write_buffer, size_t nbytes);
   size_t (*lseek)(int file_descriptor, int offset, int whence);
+  void (*stat)(const char *path, stat_t *statbuf);
+  void (*fstat)(int file_descriptor, stat_t *statbuf);
 } fs_operations_t;
 
 // Mountpoints.
@@ -102,7 +111,7 @@ typedef struct {
 /** \struct file_descriptor_t
  * \brief File descriptor definition.
  */
-typedef struct {
+typedef struct file_descriptor_t {
   vfs_fd_status status;           ///< Is this slot FREE or USED?
   int fs_file_id;                 ///< id in the specific impl of the FS.
   uint32_t flags;                 ///< File mode flags.
@@ -124,5 +133,7 @@ int vfs_close(size_t vfs_fd_id);
 int vfs_read(size_t vfs_fd_id, void *buf, size_t nbytes);
 int vfs_write(size_t vfs_fd_id, void *buf, size_t nbytes);
 int vfs_lseek(size_t vfs_fd_id, int offset, int whence); // long seek
+void vfs_stat(const char *path, stat_t *statbuf);        // stat
+void vfs_fstat(size_t vfs_fd_id, stat_t *statbuf);       // fstat
 
 #endif // !__VFS_H

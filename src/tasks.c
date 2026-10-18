@@ -179,7 +179,7 @@ void tasks_init(void) {
   // Creamos las tareas
   // task_id = create_kernel_task((paddr_t)&ktask_elf_test);
   // sched_enable_task(task_id);
-
+  //
   task_id = create_kernel_task((paddr_t)&ktask_launch_shell);
   sched_enable_task(task_id);
   select_task(task_id);
@@ -187,7 +187,10 @@ void tasks_init(void) {
 
 uint32_t get_task_cr3(size_t task_id) { return tss_tasks[task_id].cr3; }
 
-void select_task(size_t task_id) { selected_task = task_id; }
+void select_task(size_t task_id) {
+  terminal_clear();
+  selected_task = task_id;
+}
 
 int task_get_vfs_fd(size_t task_id, int task_fd) {
   int vfs_fd = -1;

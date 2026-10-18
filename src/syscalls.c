@@ -80,6 +80,27 @@ long syscall_handler(long sysc_nr, long arg1, long arg2, long arg3, long arg4,
     __res = (long)vfs_close(close_fd);
     break;
 
+  /** syscall stat
+   * void syscall_stat(const char *path, stat_t *statbuf)
+   */
+  case __NR_stat:
+    const char *stat_path = (char *)arg1;
+    stat_t *stat_statbuf = (stat_t *)arg2;
+    vfs_stat(stat_path, stat_statbuf);
+    __res = 1;
+    break;
+
+  /** syscall fstat
+   * void syscall_fstat(int fd, stat_t *statbuf)
+   */
+  case __NR_fstat:
+    size_t fstat_fd = (size_t)arg1;
+    size_t fstat_vfs_fd = task_get_vfs_fd(current_task, fstat_fd);
+    stat_t *fstat_statbuf = (stat_t *)arg2;
+    vfs_fstat(fstat_vfs_fd, fstat_statbuf);
+    __res = 1;
+    break;
+
   case __NR_execve:
     kassert(false, "__NR_execve syscall not implemented yet.");
     break;

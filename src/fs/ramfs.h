@@ -22,5 +22,7 @@ int ramfs_close(int fs_specific_id);
 size_t ramfs_read(int fs_specific_id, void *buf, size_t nbytes);
 size_t ramfs_write(int fs_specific_id, const void *buf, size_t nbytes);
 size_t ramfs_lseek(int fs_specific_id, int offset, int whence);
+void ramfs_stat(const char *path, stat_t *statbuf);
+void ramfs_fstat(int fs_specific_id, stat_t *statbuf);
 
 #endif // !__RAMFS_H__

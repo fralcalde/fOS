@@ -14,6 +14,7 @@
 #define __USTAR_H__
 
 #include "../types.h"
+#include "../vfs.h"
 
 /* General definitions */
 #define TMAGIC "ustar" /* ustar plus null byte. */
@@ -64,5 +65,7 @@ int ustar_open(const char *filename, int flags, ...);
 int ustar_close(int file_descriptor);
 size_t ustar_read(int file_descriptor, void *buf, size_t nbytes);
 size_t ustar_write(int file_descriptor, const void *buf, size_t nbytes);
+void ustar_stat(const char *path, stat_t *statbuf);
+void ustar_fstat(int file_descriptor, stat_t *statbuf);
 
 #endif // !__USTAR_H__
