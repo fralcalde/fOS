@@ -177,9 +177,9 @@ void tasks_init(void) {
   // tasks_screen_draw();
 
   // Creamos las tareas
-  task_id = create_kernel_task((paddr_t)&ktask_file_test);
-  sched_enable_task(task_id);
-
+  // task_id = create_kernel_task((paddr_t)&ktask_elf_test);
+  // sched_enable_task(task_id);
+  //
   task_id = create_kernel_task((paddr_t)&ktask_launch_shell);
   sched_enable_task(task_id);
   select_task(task_id);

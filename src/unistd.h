@@ -1,9 +1,10 @@
-#ifndef __UNISTD_H
-#define __UNISTD_H
+#ifndef __UNISTD_H_
+#define __UNISTD_H_
 // fOS syscalls
 
 #include "errno.h"
 #include "types.h"
+#include "vfs.h"
 
 #define __NR_reboot 0 // TODO:!
 #define __NR_mmap 1
@@ -12,8 +13,10 @@
 #define __NR_read 4
 #define __NR_write 5
 #define __NR_close 6
-#define __NR_execve 7 // TODO:!
-#define __NR_exit 8
+#define __NR_stat 7
+#define __NR_fstat 8
+#define __NR_execve 9 // TODO:!
+#define __NR_exit 10
 
 extern int errno;
 
@@ -140,6 +143,8 @@ int syscall_open(const char *path, int flags);
 int syscall_read(size_t task_fd, void *buf, size_t nbytes);
 int syscall_write(size_t fd, void *buf, size_t count);
 int syscall_close(size_t task_fd);
+int syscall_stat(const char *path, stat_t *statbuf);
+int syscall_fstat(size_t fd, stat_t *statbuf);
 int syscall_exit();
 
-#endif // !__UNISTD_H
+#endif // !__UNISTD_H_

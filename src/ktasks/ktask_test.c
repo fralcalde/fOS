@@ -109,13 +109,17 @@ void ktask_test2() {
 }
 
 void ktask_elf_test() {
+  int fd = vfs_open("/initramdisk/initramfs/utask_test.elf", 0);
+  stat_t *statbuf = (stat_t *)mmu_kmalloc(sizeof(stat_t));
+  vfs_fstat(fd, statbuf);
+
   // Read the file from the RAMDISK.
   // We don't have a way to know the file size yet... I just get it from the
   // host machine's file system.
-  size_t file_size = 19 * PAGE_SIZE;
+  size_t file_size = statbuf->file_size;
   void *file = mmu_kmalloc(file_size);
   memset(file, '\0', file_size);
-  int fd = vfs_open("/initramdisk/initramfs/utask_test.elf", 0);
+
   vfs_read(fd, file, file_size);
 
   print_eheader((Elf32_Ehdr *)file);

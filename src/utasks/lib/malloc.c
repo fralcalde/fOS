@@ -20,8 +20,6 @@ Header *needmore(size_t nunits) {
 
   free((void *)(up + 1));
   return freep;
-
-  return 0;
 }
 
 /* malloc: general purpose memory allocator.
@@ -56,7 +54,7 @@ void *malloc(size_t nbytes) {
         // size variable with the new (smaller) size.
         p->s.size -= nunits;
         // p = (Header *)((size_t)p + p->s.size); // This is wrong because we
-        // want the size in blocks, not in bytes.
+        // want the size in units, not in bytes.
         p += p->s.size;
         p->s.size = nunits;
       }
