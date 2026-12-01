@@ -60,7 +60,7 @@ QUIET = @
 
 .PHONY=clean all
 
-all: clean utasks fOS
+all: clean fOS
 
 src/utasks/lib/%.o: src/utasks/lib/%.c
 	$(CC) $(TASKLIBFLAGS) -c $< -o $@
@@ -84,7 +84,7 @@ utasks: $(UTASK_LIB) $(UTASK_OBJ) $(UTASK_ELF)
 fOS.elf: $(BOOT_OBJ) $(OBJ)
 	$(LD) $(LDFLAGS) $(BOOT_OBJ) $(OBJ) -o $(TARGET_DIR)/$(TARGET)
 
-fOS.bin: fOS.elf initramfs.tar
+fOS.bin: utasks fOS.elf initramfs.tar
 	@echo 'Creating bootable image'
 	@echo 'Preparing GRUB'
 	mkdir -p $(TARGET_DIR)/isodir/boot/grub
