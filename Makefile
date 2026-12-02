@@ -14,49 +14,56 @@ SRC_OBJ=kernel.o gdt.o screen.o idt.o isr.o pic.o keyboard.o mmu.o tss.o \
 				unistd.o ktasks/ktask_test.o fs/ramfs.o elf/elf.o
 OBJ=$(SRC_OBJ:%=src/%)
 
-CFLAGS=-Wall -Wextra -pedantic -std=c99 -Og -ggdb \
-  -m32 -march=i386 -ffreestanding -fno-pie -fno-zero-initialized-in-bss \
-	-fno-stack-protector
+CFLAGS=-std=c99 -Og -ggdb -m32 -march=i386 -ffreestanding -fno-pie \
+			 -fno-zero-initialized-in-bss -fno-stack-protector \
+			 -Wall -Wextra -pedantic
 
 LINKERSCRIPT=src/bootloader/multiboot2/linker.ld
 MAXPAGESIZE=0x1000
-LDFLAGS=-z max-page-size=$(MAXPAGESIZE) -T $(LINKERSCRIPT)
+LDFLAGS=-m elf_i386 -z max-page-size=$(MAXPAGESIZE) -T $(LINKERSCRIPT)
 
 # Tasks
 UTASK_ELF=src/utasks/utask_test.elf src/utasks/ashell.elf
-UTASK_OBJ=src/utasks/lib/stdio.o src/utasks/lib/string.o src/utasks/lib/malloc.o
 UTASK_LIB=src/unistd.o src/errno.o src/arith64.o src/utasks/lib/string.o \
 					src/utasks/lib/stdio.o src/utasks/lib/malloc.o
 
-TASKLIBFLAGS=-Wall -std=c99 -m32 -march=i386 -ffreestanding -g
-UTASKFLAGS=-Wall -Wextra -pedantic -std=c99 -m32 -march=i386 \
-  -ffreestanding -g
+# TASKLIBFLAGS=-Wall -pedantic -std=c99 -m32 -march=i386 -ffreestanding -g -fno-stack-protector
+TASKLIBFLAGS=$(CFLAGS)
+# UTASKFLAGS=-Wall -Wextra -pedantic -std=c99 -m32 -march=i386 \
+#   -ffreestanding -g -fno-stack-protector
+UTASKFLAGS=$(CFLAGS)
 
 TASKLINKERSCRIPT=src/utasks/lib/utask.ld
-LDTASKFLAGS= #-T $(TASKLINKERSCRIPT)
+LDTASKFLAGS=-m elf_i386 #-T $(TASKLINKERSCRIPT)
 
 TARGET=fOS.elf
 TARGET_BIN=fOS.bin
 TARGET_DIR=build
 TARGET_SYM=fOS.sym
 
-CROSSCOMP=crosscompiler/i386/bin
-CC=$(CROSSCOMP)/i386-unknown-elf-cc
+# CROSSCOMP=crosscompiler/i386/bin
+# CC=$(CROSSCOMP)/i386-unknown-elf-cc
+CC=gcc
 
 NASM=nasm
 NASMFLAGS=-felf32 -g -F DWARF
 
 OBJCOPY=objcopy
-NM=$(CROSSCOMP)/i386-unknown-elf-nm
+# NM=$(CROSSCOMP)/i386-unknown-elf-nm
+NM=nm
 
 # Linkage
-LD=$(CROSSCOMP)/i386-unknown-elf-ld
+# LD=$(CROSSCOMP)/i386-unknown-elf-ld
+LD=ld
 
 # QEMU
 PIDFILE=/tmp/qemu.pid
 QEMU_ARGS=-s -S -daemonize -pidfile $(PIDFILE) -machine pc
 
 QUIET = @
+
+GREEN=\033[32m
+RESET_FG=\033[39m
 
 .PHONY=clean all
 
@@ -71,9 +78,14 @@ src/utasks/%.o: src/utasks/%.c
 src/utasks/%.elf: src/utasks/%.o
 	$(LD) $(LDTASKFLAGS) -g $(UTASK_LIB) $< -o $@
 
-utasks: $(UTASK_LIB) $(UTASK_OBJ) $(UTASK_ELF)
+task_lib: $(UTASK_LIB)
+	@printf "$(GREEN)----- TASK LIBRARY COMPILED SUCCESFULLY -----$(RESET_FG)\n\n"
+
+task_elfs: $(UTASK_ELF)
+	@printf "$(GREEN)----- TASK ELFS COMPILED SUCCESFULLY -----$(RESET_FG)\n\n"
+
+utasks: task_lib task_elfs
 	@echo 'User tasks - Compile into statically linked ELF32s...'
-	# $(OBJCOPY) --only-keep-debug $(TARGET_DIR)/$(UTASK_ELF) $(TARGET_DIR)/task.sym
 
 %.o: %.c
 	$(CC) $(CFLAGS) -c $< -o $@
@@ -81,7 +93,13 @@ utasks: $(UTASK_LIB) $(UTASK_OBJ) $(UTASK_ELF)
 %.o: %.asm
 	$(NASM) $(NASMFLAGS) $< -o $@
 
-fOS.elf: $(BOOT_OBJ) $(OBJ)
+%.o: %.S
+	$(CC) $(CFLAGS) -c $< -o $@
+
+boot: $(BOOT_OBJ)
+	@printf "$(GREEN)----- BOOTLOADER COMPILED SUCCESFULLY -----$(RESET_FG)\n\n"
+
+fOS.elf: boot $(OBJ)
 	$(LD) $(LDFLAGS) $(BOOT_OBJ) $(OBJ) -o $(TARGET_DIR)/$(TARGET)
 
 fOS.bin: utasks fOS.elf initramfs.tar

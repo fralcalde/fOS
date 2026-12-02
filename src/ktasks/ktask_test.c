@@ -179,13 +179,16 @@ void ktask_lseek_test() {
 }
 
 void ktask_launch_shell() {
-  // Read the file from the RAMDISK.
-  // We don't have a way to know the file size yet... I just get it from the
-  // host machine's file system.
-  size_t file_size = 12 * PAGE_SIZE;
+  // Open file
+  int fd = vfs_open("/initramdisk/initramfs/ashell.elf", 0);
+  // Read file stat for file size
+  stat_t *statbuf = (stat_t *)mmu_kmalloc(sizeof(stat_t));
+  vfs_fstat(fd, statbuf);
+  size_t file_size = statbuf->file_size;
+  // Reserve needed memory
   void *file = mmu_kmalloc(file_size);
   memset(file, '\0', file_size);
-  int fd = vfs_open("/initramdisk/initramfs/ashell.elf", 0);
+  // Move file contents into memory
   vfs_read(fd, file, file_size);
 
   print_eheader((Elf32_Ehdr *)file);

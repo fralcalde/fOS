@@ -37,40 +37,40 @@
 #else
 # define AOUT_KLUDGE MULTIBOOT_AOUT_KLUDGE
 #endif
-        
+
         .text
 
         .globl  start, _start
 start:
 _start:
-        jmp     multiboot_entry
+        jmp multiboot_entry
 
         /*  Align 64 bits boundary. */
-        .align  8
-        
+        .align 8
+
         /*  Multiboot header. */
 multiboot_header:
         /*  magic */
-        .long   MULTIBOOT2_HEADER_MAGIC
+        .long MULTIBOOT2_HEADER_MAGIC
         /*  ISA: i386 */
-        .long   MULTIBOOT_ARCHITECTURE_I386
+        .long MULTIBOOT_ARCHITECTURE_I386
         /*  Header length. */
-        .long   multiboot_header_end - multiboot_header
+        .long multiboot_header_end - multiboot_header
         /*  checksum */
-        .long   -(MULTIBOOT2_HEADER_MAGIC + MULTIBOOT_ARCHITECTURE_I386 + (multiboot_header_end - multiboot_header))
+        .long -(MULTIBOOT2_HEADER_MAGIC + MULTIBOOT_ARCHITECTURE_I386 + (multiboot_header_end - multiboot_header))
 #ifndef __ELF__
 address_tag_start:      
         .short MULTIBOOT_HEADER_TAG_ADDRESS
         .short MULTIBOOT_HEADER_TAG_OPTIONAL
         .long address_tag_end - address_tag_start
         /*  header_addr */
-        .long   multiboot_header
+        .long multiboot_header
         /*  load_addr */
-        .long   _start
+        .long _start
         /*  load_end_addr */
-        .long   _edata
+        .long _edata
         /*  bss_end_addr */
-        .long   _end
+        .long _end
 address_tag_end:
 entry_address_tag_start:        
         .short MULTIBOOT_HEADER_TAG_ENTRY_ADDRESS
@@ -95,21 +95,21 @@ framebuffer_tag_end:*/
 multiboot_header_end:
 multiboot_entry:
         /*  Initialize the stack pointer. */
-        movl    $(stack + STACK_SIZE), %esp
+        movl $(stack + STACK_SIZE), %esp
 
         /*  Reset EFLAGS. */
-        pushl   $0
+        pushl $0
         popf
 
         /*  Push the pointer to the Multiboot information structure. */
-        pushl   %ebx
+        pushl %ebx
         /*  Push the magic value. */
-        pushl   %eax
+        pushl %eax
 
 				call EXT_C(print_multiboot2)
 				call EXT_C(load_gdt)
 
-				ljmp $CS_RING_0_SEL,$modo_protegido
+				ljmp $CS_RING_0_SEL, $modo_protegido
 
 .align 32
 modo_protegido:
@@ -126,10 +126,10 @@ modo_protegido:
 		call EXT_C(cmain)
         
 loop:   hlt
-        jmp     loop
+        jmp loop
 
 halt_message:
-        .asciz  "Halted."
+        .asciz "Halted."
 
         /*  Our stack area. */
-        .comm   stack, STACK_SIZE
+        .comm stack, STACK_SIZE
