@@ -56,3 +56,4 @@ for showing internal kernel data).
 - Memory layout changes.
 - New keyboard driver.
 - New terminal driver.
+- Spinlocks (which are NOT used properly along the codebase).
