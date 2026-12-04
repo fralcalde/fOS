@@ -14,7 +14,7 @@ To build the kernel you need the following:
 - objcopy
 - GNU make
 - grub-mkrescue
-- qemu-full
+- qemu-full (or qemu-desktop?)
 - gdb
 
 ## Quickstart
