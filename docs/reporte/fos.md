@@ -199,6 +199,65 @@ Y define el `Multiboot2 header` como:
 >|12    |u32 |checksum     |required|
 >|16-XX |    |tags         |required|
 
+El campo fundamental en este caso es `architecture` para el cual la
+especificación define
+
+>‘0’ means 32-bit (protected) mode of i386. ‘4’ means 32-bit MIPS.
+
+Estos valores se encuentran definidos en el archivo
+`src/booloader/multiboot2/multiboot2.h` y su inicialización se encuentra en
+`src/bootloader/multiboot2/boot.S`.
+
+#### Secuencia de booteo
+
+```mermaid
+---
+config:
+  htmlLabels: false
+---
+flowchart TB
+  grub.cfg["`**grub.cfg**
+  Puntero a ejecutable del OS
+  Punteros a módulos de boot
+  `"]
+  mboot2_header["`
+    **Multiboot2 header**
+    Especifica arquitectura i386
+  `"]
+  cpu["`
+  **CPU**
+  Segmentos
+  A20 Enabled
+  CR0.PG = 0
+  CR0.PE = 1
+  `"]
+
+  subgraph GRUB
+    grub.cfg
+  end
+
+  subgraph boot.S
+    direction TB
+    mboot2_header
+    multiboot_entry -- Configura --> stack
+    stack -- Carga --> GDT
+    GDT -- Salto largo a --> modo_protegido
+  end
+
+  subgraph kernel.c
+    cmain
+  end
+
+  GRUB -- Lee --> mboot2_header
+  mboot2_header -- Configura --> cpu
+  cpu -- Salta a --> multiboot_entry
+  modo_protegido -- Salta a --> cmain
+```
+
+_Referencias:_
+
+- _[Link a gnu.org](https://www.gnu.org/software/grub/manual/multiboot2/multiboot.html)_
+
 ### PIT
 
 ### Syscalls
