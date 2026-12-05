@@ -26,11 +26,9 @@ void ktask_file_test() {
   // Reading file from initramdisk.
   char *data = mmu_kmalloc(32);
   memset(data, '\0', 32);
-  int fd = vfs_open("/initramdisk/initramfs/lorem-ipsum", O_RDONLY);
+  int fd = vfs_open("/initramdisk/lorem-ipsum", O_RDONLY);
   vfs_read(fd, data, 31);
-  printf(
-      "Reading 32 bytes from file /initramdisk/initramfs/lorem-ipsum: \n%s\n",
-      data);
+  printf("Reading 32 bytes from file /initramdisk/lorem-ipsum: \n%s\n", data);
   printf("Press enter to continue...\n");
   wait_for_enter();
 
@@ -109,7 +107,7 @@ void ktask_test2() {
 }
 
 void ktask_elf_test() {
-  int fd = vfs_open("/initramdisk/initramfs/utask_test.elf", 0);
+  int fd = vfs_open("/initramdisk/utask_test.elf", 0);
   stat_t *statbuf = (stat_t *)mmu_kmalloc(sizeof(stat_t));
   vfs_fstat(fd, statbuf);
 
@@ -180,7 +178,7 @@ void ktask_lseek_test() {
 
 void ktask_launch_shell() {
   // Open file
-  int fd = vfs_open("/initramdisk/initramfs/ashell.elf", 0);
+  int fd = vfs_open("/initramdisk/ashell.elf", 0);
   // Read file stat for file size
   stat_t *statbuf = (stat_t *)mmu_kmalloc(sizeof(stat_t));
   vfs_fstat(fd, statbuf);

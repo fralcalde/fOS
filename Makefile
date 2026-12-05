@@ -14,9 +14,13 @@ SRC_OBJ=kernel.o gdt.o screen.o idt.o isr.o pic.o keyboard.o mmu.o tss.o \
 				unistd.o ktasks/ktask_test.o fs/ramfs.o elf/elf.o
 OBJ=$(SRC_OBJ:%=src/%)
 
-CFLAGS=-std=c99 -Og -ggdb -m32 -march=i386 -ffreestanding -fno-pie \
+CFLAG_GDB=-ggdb
+CFLAG_OPTIMIZATION=-O0
+CFLAGS=-std=c99 -m32 -march=i386 -ffreestanding -fno-pie \
 			 -fno-zero-initialized-in-bss -fno-stack-protector \
 			 -Wall -Wextra -pedantic
+
+KERNEL_CFLAGS=$(CFLAGS) $(CFLAG_GDB) $(CFLAG_OPTIMIZATION)
 
 LINKERSCRIPT=src/bootloader/multiboot2/linker.ld
 MAXPAGESIZE=0x1000
@@ -27,11 +31,11 @@ UTASK_ELF=src/utasks/utask_test.elf src/utasks/ashell.elf
 UTASK_LIB=src/unistd.o src/errno.o src/arith64.o src/utasks/lib/string.o \
 					src/utasks/lib/stdio.o src/utasks/lib/malloc.o
 
-# TASKLIBFLAGS=-Wall -pedantic -std=c99 -m32 -march=i386 -ffreestanding -g -fno-stack-protector
-TASKLIBFLAGS=$(CFLAGS)
+# UTASKLIBFLAGS=-Wall -pedantic -std=c99 -m32 -march=i386 -ffreestanding -g -fno-stack-protector
+UTASKLIBFLAGS=$(CFLAGS) -Og
 # UTASKFLAGS=-Wall -Wextra -pedantic -std=c99 -m32 -march=i386 \
 #   -ffreestanding -g -fno-stack-protector
-UTASKFLAGS=$(CFLAGS)
+UTASKFLAGS=$(CFLAGS) -Og
 
 TASKLINKERSCRIPT=src/utasks/lib/utask.ld
 LDTASKFLAGS=-m elf_i386 #-T $(TASKLINKERSCRIPT)
@@ -70,7 +74,7 @@ RESET_FG=\033[39m
 all: clean fOS
 
 src/utasks/lib/%.o: src/utasks/lib/%.c
-	$(CC) $(TASKLIBFLAGS) -c $< -o $@
+	$(CC) $(UTASKLIBFLAGS) -c $< -o $@
 
 src/utasks/%.o: src/utasks/%.c
 	$(CC) $(UTASKFLAGS) -c $< -o $@
@@ -88,7 +92,7 @@ utasks: task_lib task_elfs
 	@echo 'User tasks - Compile into statically linked ELF32s...'
 
 %.o: %.c
-	$(CC) $(CFLAGS) -c $< -o $@
+	$(CC) $(KERNEL_CFLAGS) -c $< -o $@
 
 %.o: %.asm
 	$(NASM) $(NASMFLAGS) $< -o $@
@@ -103,14 +107,14 @@ fOS.elf: boot $(OBJ)
 	$(LD) $(LDFLAGS) $(BOOT_OBJ) $(OBJ) -o $(TARGET_DIR)/$(TARGET)
 
 fOS.bin: utasks fOS.elf initramfs.tar
-	@echo 'Creating bootable image'
+	@printf "$(GREEN)----- CREATING BOOTABLE IMAGE -----$(RESET_FG)\n"
 	@echo 'Preparing GRUB'
 	mkdir -p $(TARGET_DIR)/isodir/boot/grub
 	cp src/bootloader/multiboot2/grub.cfg $(TARGET_DIR)/isodir/boot/grub/grub.cfg
 	@echo 'Moving kernel into image'
 	cp $(TARGET_DIR)/fOS.elf $(TARGET_DIR)/isodir/boot/fOS.elf
 	grub-mkrescue -o $(TARGET_DIR)/$(TARGET_BIN) $(TARGET_DIR)/isodir/
-	@echo ''
+	@printf "$(GREEN)----- BOOTABLE IMAGE DONE -----$(RESET_FG)\n\n"
 
 qemu: clean fOS.bin
 	@if [ -f $(PIDFILE) ]; then \
@@ -130,9 +134,16 @@ fOS: qemu
 initramfs.tar:
 	@echo 'Making image directory'
 	mkdir -p $(TARGET_DIR)/isodir
+	mkdir -p $(TARGET_DIR)/initramfs
+	@echo 'Moving static files into $(TARGET_DIR)/initramfs'
+	cp initramfs/* $(TARGET_DIR)/initramfs/
 	@echo 'Moving task ELF32s into image directory'
-	cp src/utasks/*.elf initramfs/
-	tar --format=ustar --verbose --create --file $(TARGET_DIR)/isodir/$@ initramfs/*
+	cp src/utasks/*.elf $(TARGET_DIR)/initramfs/
+	@echo 'Creating tar file for initramfs'
+	cd $(TARGET_DIR)/initramfs && tar --format=ustar --create --file $@ *
+	cp $(TARGET_DIR)/initramfs/$@ $(TARGET_DIR)/isodir/
+
+
 
 catedra:
 	make --directory=src/ gdb
@@ -167,4 +178,5 @@ clean:
 	rm -f $(TARGET_DIR)/*.tsk
 	rm -f $(TARGET_DIR)/tareas/*.d
 	rm -f $(TARGET_DIR)/tareas/*.o
+	rm -rf $(TARGET_DIR)/initramfs
 	@echo ''
