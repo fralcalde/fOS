@@ -80,7 +80,6 @@ Arbol: `tree -L 1`
 
 >.
 >├── build
->├── crosscompiler (opcional)
 >├── docs
 >├── doxygen.cfg
 >├── initramfs
@@ -93,7 +92,81 @@ Arbol: `tree -L 1`
 > ├── ktasks
 > └── utasks
 
-TODO: Explicar el propósito de cada directorio
+#### `build/`
+
+Es el directorio "target" para la imagen final del kernel. Dentro se encontrará
+el ejecutable final del kernel `fOS.elf`, la imagen booteable de disco que se
+puede grabar en un drive USB `fOS.bin`, una carpeta llamada `isodir` utilizada
+para construir la imagen `.bin` junto a los archivos que luego serán accesibles
+como los ejecutables de las tareas.
+
+Además se encontrará documentación generada por doxygent en `build/docs`.
+
+#### `docs/`
+
+Markdowns de documentación, referencias y donde se confecciona el reporte que
+está leyendo en este momento.
+
+#### `doxygen.cfg`
+
+Configuración para la creación de documentación a través de la utilidad
+doxygen. El destino será `build/docs`.
+
+#### `initramfs/`
+
+Archivos estáticos que serán incluidos como módulo de booteo. Específicamente
+en un file system "ramdisk" con formato ustar.
+
+#### `Makefile`
+
+Las reglas de compilación.
+
+#### `src/`
+
+Código fuente del kernel. El punto de entrada (luego de bootear) es
+`src/kernel.c` en la función `cmain`.
+
+#### `src/bootloader`
+
+El código de booteo. La idea es que si se desea soportar otros métodos de boot
+se incluyan sub-directorios `Multiboot2`, `BootPropio`, `BootDeDiskette`, etc.
+
+`src/bootloader/Multiboot2/boot.S`: el punto de entrada de todo el proyecto.
+(Si se bootea con GRUB u otros del sabor Multiboot2).
+
+`src/bootloader/Multiboot2/grub.cfg`: Configuración necesaria para bootear con
+GRUB2.
+
+`src/bootloader/Multiboot2/linker.ld`: Reglas de linkeo para Multiboot2.
+
+#### `src/elf`
+
+Código fuente del program launcher capaz de ejecutar archivos en formato ELF.
+
+#### `src/fs`
+
+Código fuente de los controladores para cada sistema de archivos en específico.
+
+Por ahora solo se soportan: `ramfs` y `ustar`.
+
+#### `src/ktasks`
+
+Código fuente de tareas de kernel. En general son utilizadas para testeo y
+debugging, pero también la primera tarea del kernel podría ser inicializar
+una tarea de usuario de alguna forma específica.
+
+#### `src/tareas`
+
+> [!NOTE]
+> Este directorio no cumple ningún propósito en el proyecto mas que haber sido
+> referencias para ayudarme durante el desarrollo.
+
+Tareas originales desarrolladas por la cátedra, o por mi para el kernel de la
+cátedra.
+
+#### `src/utasks`
+
+Tareas de usuario y su "librería estandar de C" en `src/utasks/lib`.
 
 ### Bootloader
 
