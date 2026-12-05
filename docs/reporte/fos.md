@@ -11,16 +11,16 @@ Aires (UBA).
 ## Introducción general
 
 Durante el curso de la materia un trabajo práctico se enfocó en el desarrollo
-de un mini-kernel para la demostración de lo estudiado a lo largo de la
-materia. A la fecha de entrega, mi parecer es que fue el trabajo práctico mas
-interesante de entre todos los estudios que hice en mi vida. Por lo cual,
+de un mini-kernel para la demostración de lo estudiado a lo largo del
+cuatrimestre. A la fecha de entrega, mi parecer es que fue el trabajo práctico
+mas interesante de entre todos los estudios que hice en mi vida. Por lo cual,
 incluso luego de terminada la cursada, continué trabajando en él.
 
 ### Las dos patadas iniciales
 
 En el [TP](https://github.com/AyOC-exactas/tp-sp-code-segment) original había dos puntos que "picaban" en el fondo de mi mente.
 
-1. Las tareas todas debían ser un loop infinito lo cual el TP menciona en el
+1. Todas las tareas debían ser un loop infinito lo cual el TP menciona en el
 [punto opcional 16b](https://github.com/AyOC-exactas/tp-sp-code-segment/blob/main/TPSP/tareas.md#tercera-parte-tareas-qu%C3%A9-es-eso) del módulo de tareas. Y esto fue lo primero que decidí mejorar.
 2. El módulo de manejo de memoria (MMU) no tenía la capacidad de re-utilizar
 recursos liberados por tareas. En algún momento el kernel **necesariamente**
@@ -52,45 +52,51 @@ actual de una tarea, utilización de recursos de memoria y archivos abiertos.
 - Un sistema virtual de archivos (VFS) donde se implementan archivos en memoria
 (RAMFS), sistema de archivos de cinta (USTAR) y diferentes dispositivos como
 el teclado y la pantalla.
+- El VFS permite inicializar las tareas con archivos ya abiertos que cumplen la
+función de "Standard input" y "Standard output".
 - Una re-implementación del controlador de teclado.
 - Una re-implementación del controlador de pantalla.
-- Un sistema de llamadas de systema a través de un solo vector de entrada
-(0x80).
+- Llamadas de sistema a través de un solo vector de entrada (0x80).
 - Cumple la especificación Multiboot2 para poder ser booteado por bootloaders
 como GRUB.
 - Spinklocks. Que estoy 100% seguro no son utilizados en todos los lugares que
-se debería. ¿O sea, hay bugs? Si.
+se debería. ¿O sea, hay bugs? No lo se, pero tampoco lo dudo.
 - (WIP) Un módulo lanzador de programas que dado un ejecutable en formato ELF
-es capaz de mapear en memoria el código y disparar una tarea.
+es capaz de mapear en memoria el código y disparar una tarea. Sin linkeo
+dinámico, el ejecutable debe encapsular todo su código.
 - (WIP) Una línea de comando llamada ASHELL.
 
 ### Otras mejoras o cambios respecto al kernel de AyOC2
 
 - Las tareas ahora utilizan toda la pantalla. Originalmente el kernel de la
-catedra utilizaba el stack para enviar los datos de caracteres a la pantalla.
-Pero claramente, si la pantalla tiene muchos caracters, el stack puede
-desbordar. Por lo tanto ahora se reserva un espacio de memoria y se pasa un
-puntero a los datos.
+catedra dividía la pantalla en 4 y utilizaba el stack para enviar los datos de
+caracteres a cada sección de la pantalla. Pero claramente, si la pantalla tiene
+muchos caracters, el stack puede desbordar. Por lo tanto ahora se reserva un
+espacio de memoria del tamaño deseado y se pasa un puntero a los datos.
 
 ## Introducción teórica
 
 ### Organización de archivos del proyecto
 
-Arbol: `tree -L 1`
+Arbol:
 
->.
->├── build
->├── docs
->├── doxygen.cfg
->├── initramfs
->├── Makefile
->├── README.md
->└── src
-> ├── bootloader
-> ├── elf
-> ├── fs
-> ├── ktasks
-> └── utasks
+```bash
+$ tree -L 2
+.
+├── build
+├── docs
+├── doxygen.cfg
+├── initramfs
+├── Makefile
+├── README.md
+└── src
+    ├── bootloader
+    ├── elf
+    ├── fs
+    ├── ktasks
+    ├── tareas
+    └── utasks
+```
 
 #### `build/`
 
@@ -100,7 +106,7 @@ puede grabar en un drive USB `fOS.bin`, una carpeta llamada `isodir` utilizada
 para construir la imagen `.bin` junto a los archivos que luego serán accesibles
 como los ejecutables de las tareas.
 
-Además se encontrará documentación generada por doxygent en `build/docs`.
+Además se encontrará documentación generada por doxygen en `build/docs`.
 
 #### `docs/`
 
@@ -161,12 +167,16 @@ una tarea de usuario de alguna forma específica.
 > Este directorio no cumple ningún propósito en el proyecto mas que haber sido
 > referencias para ayudarme durante el desarrollo.
 
-Tareas originales desarrolladas por la cátedra, o por mi para el kernel de la
+Tareas originales desarrolladas, por la cátedra o por mi, para el kernel de la
 cátedra.
 
 #### `src/utasks`
 
 Tareas de usuario y su "librería estandar de C" en `src/utasks/lib`.
+
+## Introducción teórica
+
+Estado del arte de los módulos que componen el kernel.
 
 ### Bootloader
 
