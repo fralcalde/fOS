@@ -74,8 +74,6 @@ caracteres a cada sección de la pantalla. Pero claramente, si la pantalla tiene
 muchos caracters, el stack puede desbordar. Por lo tanto ahora se reserva un
 espacio de memoria del tamaño deseado y se pasa un puntero a los datos.
 
-## Introducción teórica
-
 ### Organización de archivos del proyecto
 
 #### Grafico 1: Arbol de directorios
@@ -178,7 +176,7 @@ Tareas de usuario y su "librería estandar de C" en `src/utasks/lib`.
 
 Estado del arte de los módulos que componen el kernel.
 
-### Bootloader
+### Bootloader y booteo
 
 El kernel cumple la especificación [Multiboot2](https://www.gnu.org/software/grub/manual/multiboot2/multiboot.html) lo cual permite a bootloaders
 como GRUB bootear fOS.
@@ -419,7 +417,10 @@ flowchart TD
 
 _Referencias:_
 
-- _[Link a gnu.org](https://www.gnu.org/software/grub/manual/multiboot2/multiboot.html)_
+- _[Multiboot2 manual](https://www.gnu.org/software/grub/manual/multiboot2/multiboot.html)_
+- _[multiboot2.h](https://www.gnu.org/software/grub/manual/multiboot2/multiboot.html#multiboot2_002eh)_
+- _[boot.S](https://www.gnu.org/software/grub/manual/multiboot2/multiboot.html#boot_002eS)_
+- _[kernel.c](https://www.gnu.org/software/grub/manual/multiboot2/multiboot.html#kernel_002ec)_
 
 ### PIT
 
