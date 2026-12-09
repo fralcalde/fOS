@@ -48,6 +48,9 @@ void task_init_fds(size_t task_id);
 size_t create_kernel_task(paddr_t entrypoint);
 size_t create_user_task(vaddr_t entrypoint);
 size_t end_task(task_id_t task_id);
+size_t end_ktask(task_id_t task_id);
+size_t end_utask(task_id_t task_id);
+
 void tasks_init(void);
 uint32_t get_task_cr3(size_t task_id);
 void select_task(size_t task_id);

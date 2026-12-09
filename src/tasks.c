@@ -133,6 +133,40 @@ size_t create_user_task(vaddr_t entry) {
 size_t end_task(task_id_t task_id) {
   size_t gdt_id;
   task_block_t *tb = &task_blocks[task_id];
+  size_t ret_code = 0;
+
+  if (tb->type == TASK_KERNEL) {
+    ret_code = end_ktask(task_id);
+  }
+
+  if (tb->type == TASK_USER) {
+    ret_code = end_utask(task_id);
+  }
+
+  // Wait a sec... But WHO are we returning it to?!?
+  return ret_code;
+}
+
+size_t end_ktask(task_id_t task_id) {
+  size_t gdt_id;
+  task_block_t *tb = &task_blocks[task_id];
+
+  // TODO: Free used kernel memory (stdin, stdout).
+
+  // Unset this task's gdt entry 'Present' bit.
+  gdt_id = tb->selector >> 3;
+  gdt[gdt_id].p = 0;
+
+  // Unschedule task
+  tb->state = TASK_SLOT_FREE;
+
+  // wait a sec..
+  return 0;
+}
+
+size_t end_utask(task_id_t task_id) {
+  size_t gdt_id;
+  task_block_t *tb = &task_blocks[task_id];
 
   // --- Free all used memory
   // mmu_free_all(tb->vspace_bitmap);
