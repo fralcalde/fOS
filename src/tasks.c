@@ -178,7 +178,7 @@ void tasks_init(void) {
   sched_enable_task(task_id);
   task_id = create_kernel_task((paddr_t)&ktask_launch_shell);
   sched_enable_task(task_id);
-  select_task(task_id);
+  // select_task(task_id);
 }
 
 uint32_t get_task_cr3(size_t task_id) { return tss_tasks[task_id].cr3; }
@@ -190,7 +190,7 @@ void select_task(size_t task_id) {
 
 int task_get_vfs_fd(size_t task_id, int task_fd) {
   int vfs_fd = -1;
-  task_block_t *tb = &task_blocks[current_task];
+  task_block_t *tb = &task_blocks[task_id];
   vfs_fd = tb->open_fds[task_fd];
   return vfs_fd;
 }
@@ -238,6 +238,7 @@ void jump_to_idle_task() {
 }
 
 // Asume table has enough space.
+// FIXME: Old and ugly.
 void syscall_topo(task_block_t *table) {
   task_block_t *tb = task_blocks;
   for (size_t i = 0; i < MAX_TASKS; i++) {
@@ -272,6 +273,19 @@ void tasks_syscall_draw(ca *viewport) {
   }
 }
 
+void tasks_update(void) {
+  task_block_t *sel_tb = &task_blocks[selected_task];
+  // Gather input
+  char input = '\0';
+  int read_bytes = keyboard_read(0, &input, 1);
+
+  // Pass input
+  vfs_write(sel_tb->open_fds[STDIN_FILENO], &input, read_bytes);
+
+  // Update screen
+  tasks_screen_update();
+}
+
 /**
  * Actualiza la "interfaz" del sistema.
  */
@@ -291,6 +305,7 @@ void tasks_screen_update(void) {
   print("Ticks:", 0, VIDEO_FILS - 1, C_FG_WHITE | C_BG_RED);
   print_dec(ticks, 10, 8, VIDEO_FILS - 1, C_FG_WHITE | C_BG_RED);
 
+  // Selected task
   print("Selected task: ", 20, VIDEO_FILS - 1, C_FG_WHITE | C_BG_RED);
   print_dec(selected_task, 2, 35, VIDEO_FILS - 1, C_FG_WHITE | C_BG_RED);
 
@@ -325,7 +340,6 @@ void tasks_screen_draw(void) {
 void tasks_input_process(uint8_t scancode) {
   uint8_t *keyboard_state = (uint8_t *)&ENVIRONMENT->keyboard;
   task_block_t *sel_tb = &task_blocks[selected_task];
-  char input = '\0';
 
   // Update shared structure: keyboard state (Old AyOC2's method.)
   // I keep it since it is also useful for real-time things like PONG.
@@ -341,22 +355,13 @@ void tasks_input_process(uint8_t scancode) {
 
     // FIXME: Probably impacting performance when the stdout grows too much.
     // We just need to read enough to fill the screen with the last output.
+    // But right now we read the WHOOOLE thing.
     vfs_lseek(sel_tb->open_fds[STDOUT_FILENO], 0, SEEK_SET);
     return;
   }
 
-  // If we have a task selected, we write from the keyboard buffer to the
-  // standard input of the task.
-  if (sel_tb->state != TASK_SLOT_FREE) {
-    // Send input to keyboard driver
-    input = kb_process_scancode(scancode);
-    // Send input to selected task's stdin
-    if (input != '\0') {
-      vfs_write(sel_tb->open_fds[STDIN_FILENO], &input, 1);
-    }
-  }
-
-  tasks_screen_update();
+  // Keyboard update internal buffer
+  kb_process_scancode(scancode);
 }
 
 /**

@@ -305,7 +305,7 @@ static const char kcode_to_shifted_char[] = {
 void kb_init(void);
 static void kb_write_buffer(kb_event_t ev);
 char kb_read_buffer();
-char kb_process_scancode(uint8_t scancode);
+void kb_process_scancode(uint8_t scancode);
 kscancode kb_get_kscancode(uint8_t scancode);
 static void kb_process_modifiers(kscancode code);
 static char kb_get_printable_char(kb_event_t ev);

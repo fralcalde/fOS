@@ -8,20 +8,15 @@
 
 #include "keyboard.h"
 #include "kassert.h"
-#include "mmu.h"
-#include "shared.h"
-#include "spinlock.h"
 #include "string.h" // memcpy
-#include "tasks.h"
-#include "terminal.h"
 
 // No idea what a good size is. For now let's go with 256.
 #define KB_BUF_SIZE 256
 
 static kb_event_t event_buf[KB_BUF_SIZE];
-static uint32_t buf_pos = 0;
+static uint32_t write_pos = 0;
+static uint32_t read_pos = 0;
 static uint8_t modifiers = 0;
-static spinlock_t spinlock = {.locked = true};
 
 // Reference: https://aeb.win.tue.nl/linux/kbd/scancodes-10.html#scancodesets
 static const kscancode set1_mapping[] = {
@@ -221,21 +216,30 @@ void kb_init() { memset(event_buf, 0, sizeof(kb_event_t) * KB_BUF_SIZE); }
  * Any scancode that would overflow the buffer is ignored.
  */
 static void kb_write_buffer(kb_event_t ev) {
-  if (++buf_pos == KB_BUF_SIZE) {
-    buf_pos = 0;
+  if (write_pos++ >= KB_BUF_SIZE) {
+    write_pos = 0;
   }
 
-  event_buf[buf_pos] = ev;
+  event_buf[write_pos] = ev;
 }
 
 char kb_read_buffer() {
-  kb_event_t ev = event_buf[buf_pos];
+  if (read_pos >= write_pos) {
+    return '\0';
+  }
+
+  kb_event_t ev = event_buf[read_pos];
   char chr = kb_get_printable_char(ev);
+  read_pos++;
+
+  if (read_pos == KB_BUF_SIZE) {
+    read_pos = 0;
+  }
 
   return chr;
 }
 
-char kb_process_scancode(uint8_t scancode) {
+void kb_process_scancode(uint8_t scancode) {
   kb_event_t event;
   kscancode code = kb_get_kscancode(scancode);
 
@@ -245,14 +249,6 @@ char kb_process_scancode(uint8_t scancode) {
   event.modifiers = modifiers;
 
   kb_write_buffer(event);
-
-  char c = kb_get_printable_char(event);
-
-  if (c != '\0') {
-    release(&spinlock);
-  }
-
-  return c;
 }
 
 kscancode kb_get_kscancode(uint8_t scancode) { return set1_mapping[scancode]; }
@@ -319,17 +315,19 @@ int keyboard_open(const char *path_ignored, int flags, ...) { return 0; }
 int keyboard_close(int fd_ignored) { return 0; }
 
 size_t keyboard_read(int fd_ignored, void *buf, size_t nbytes) {
-  acquire(&spinlock);
   size_t i = 0;
   char c = '\0';
 
-  while (i < nbytes && c != '\0') {
+  while (i < nbytes) {
     c = kb_read_buffer();
+    if (c == '\0') {
+      break;
+    }
+
     *(char *)(buf + i) = c;
     i++;
   }
 
-  release(&spinlock);
   *(char *)(buf + i) = '\0';
   return i;
 }

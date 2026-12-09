@@ -57,6 +57,8 @@ void task_remove_open_fd(size_t task_id, int task_fd);
 void load_initial_task(void);
 void jump_to_idle_task();
 
+void tasks_update(void);
+
 void sycall_topo(task_block_t *);
 void tasks_syscall_draw(ca *viewport);
 void tasks_screen_update(void);

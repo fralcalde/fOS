@@ -25,7 +25,7 @@ extern page_fault_handler
 
 ;; Tasks
 extern tasks_tick
-extern tasks_screen_update
+extern tasks_update
 extern tasks_syscall_draw
 extern tasks_input_process
 extern syscall_topo
@@ -193,8 +193,8 @@ _isr32:
     .fin:
     ; 3. Actualizamos las estructuras compartidas ante el tick del reloj
     call tasks_tick
-    ; 4. Actualizamos la "interfaz" del sistema en pantalla
-    call tasks_screen_update
+    ; 4. Ejecutamos el ciclo de la tarea
+    call tasks_update
     popad
     iret
 
@@ -229,6 +229,7 @@ _isr33:
 
 global _isr88
 ; Syscall para que una tarea dibuje en su pantalla
+; TODO: CHECK FOR DEAD CODE
 _isr88:
   pushad
   push eax
@@ -239,6 +240,7 @@ _isr88:
 
 global _isr89
 ; Syscall para de-scheduling de tareas
+; TODO: CHECK FOR DEAD CODE
 _isr89:
 	call sched_next_task
 	mov word [sched_task_selector], ax
@@ -247,6 +249,7 @@ _isr89:
 
 global _isr90
 ; Syscall malloco para alojar memoria
+; TODO: CHECK FOR DEAD CODE
 _isr90:	
 	pushad
 	push eax ; size_t bytes
@@ -268,6 +271,7 @@ _isr91:
 
 global _isr92
 ; Syscall topo returns running task_blocks
+; TODO: CHECK FOR DEAD CODE
 _isr92:
 	pushad
 	push eax ; task_block *tbs
