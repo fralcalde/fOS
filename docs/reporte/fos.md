@@ -422,11 +422,34 @@ _Referencias:_
 - _[boot.S](https://www.gnu.org/software/grub/manual/multiboot2/multiboot.html#boot_002eS)_
 - _[kernel.c](https://www.gnu.org/software/grub/manual/multiboot2/multiboot.html#kernel_002ec)_
 
-### PIT
+### Controlador de teclado
 
-### Syscalls
+El kernel de AyOC2 tiene implementado un controlador de teclado, pero se tomó
+la decisión de re-implementarlo para poder acceder a datos de input a través de
+la capa de VFS, o sea, como un archivo.
+
+Se inicializa:
+- un espacio en memoria de un tamaño apropiado y se lo llena de
+ceros para utilizar como un buffer.
+- un byte para usar como mascara según los modificadores (Shift, Alt, etc).
+- un spinlock para las tareas que esperan por entrada de datos del usuario.
+
+```C
+// No idea what a good size is. For now let's go with 256.
+#define KB_BUF_SIZE 256
+
+static kb_event_t event_buf[KB_BUF_SIZE];
+static uint8_t buf_pos = 0;
+static uint8_t modifiers = 0;
+static spinlock_t spinlock = {.locked = true};
+
+```
+
+### Controlador de pantalla
 
 ### Unidad de manejo de memoria (MMU)
+
+### Syscalls
 
 ### Unidad de tareas (TASKS)
 
