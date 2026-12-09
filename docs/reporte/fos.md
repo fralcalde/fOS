@@ -78,7 +78,7 @@ espacio de memoria del tamaño deseado y se pasa un puntero a los datos.
 
 ### Organización de archivos del proyecto
 
-Arbol:
+#### Grafico 1: Arbol de directorios
 
 ```bash
 $ tree -L 2
@@ -202,20 +202,182 @@ Y define el `Multiboot2 header` como:
 El campo fundamental en este caso es `architecture` para el cual la
 especificación define
 
->‘0’ means 32-bit (protected) mode of i386. ‘4’ means 32-bit MIPS.
+>‘0’ means 32-bit (protected) mode of i386. ...
 
 Estos valores se encuentran definidos en el archivo
 `src/booloader/multiboot2/multiboot2.h` y su inicialización se encuentra en
-`src/bootloader/multiboot2/boot.S`.
+`src/bootloader/multiboot2/boot.S`, en la etiqueta `multiboot_header`.
 
-#### Secuencia de booteo
+`src/bootloader/multiboot2/boot.S`:
+
+```asm
+/*  Multiboot header. */
+multiboot_header:
+        /*  magic */
+        .long MULTIBOOT2_HEADER_MAGIC
+        /*  ISA: i386 */
+        .long MULTIBOOT_ARCHITECTURE_I386
+        /*  Header length. */
+        .long multiboot_header_end - multiboot_header
+        /*  checksum */
+        .long -(MULTIBOOT2_HEADER_MAGIC + MULTIBOOT_ARCHITECTURE_I386
+          + (multiboot_header_end - multiboot_header))
+```
+
+En el archivo de reglas de linkeo `src/bootloader/multiboot2/linker.ld` se
+inserta el header donde el bootloader pueda encontrarlo.
+
+```LD
+SECTIONS {
+ . = 4K;
+
+ _kernel_start_ = .;
+ .text.boot : {
+   src/bootloader/multiboot2/boot.o (.text)
+ }
+:
+:
+}
+
+```
+
+El primer tag definido es el **adress tag** que define, entre otras cosas,
+donde comienza el segmento de texto. Y el campo `load_addr` apunta al offset de
+la etiqueta `_start`.
+
+>load_addr
+>
+> Contains the physical address of the beginning of the text segment. ...
+
+`src/bootloader/multiboot2/boot.S`:
+
+```asm
+address_tag_start:
+        .short MULTIBOOT_HEADER_TAG_ADDRESS
+        .short MULTIBOOT_HEADER_TAG_OPTIONAL
+        .long address_tag_end - address_tag_start
+        /*  header_addr */
+        .long multiboot_header
+        /*  load_addr */
+        .long _start
+        /*  load_end_addr */
+        .long _edata
+        /*  bss_end_addr */
+        .long _end
+address_tag_end:
+```
+
+Con estos datos el bootloader se encarga de preparar el CPU y lo devuelve en el
+[estado especificado](https://www.gnu.org/software/grub/manual/multiboot2/multiboot.html#I386-machine-state).
+
+A20 enabled. CR0.PG cleared. CR0.PE enabled.
+
+Con esto hecho, se carga la GDT, se realiza el `ljmp` a la etiqueta
+`modo_protegido`, se inicializan los registros de segmento, se inicializa el
+stack de kernel y se salta a `cmain` en `src/kernel.c`.
+
+`src/bootloader/multiboot2/boot.S`
+
+```asm
+_start:
+    jmp multiboot_entry
+:
+:
+multiboot_entry:
+    /*  Temporal stack pointer for passing arguments to C function
+    print_multiboot2.
+    The _tmp_stack_ symbol is defined in the halt_message section. */
+    movl $(tmp_stack + STACK_SIZE), %esp
+
+    /*  Reset EFLAGS. */
+    pushl $0
+    popf
+
+    /*  Push the pointer to the Multiboot information structure. */
+    pushl %ebx
+    /*  Push the magic value. */
+    pushl %eax
+
+    call EXT_C(print_multiboot2)
+    /* load_gdt defined in kernel.c */
+    call EXT_C(load_gdt)
+
+    ljmp $CS_RING_0_SEL, $modo_protegido
+
+.align 32
+modo_protegido:
+  movl $DS_RING_0_SEL, %eax
+  movl %eax, %ds
+  movl %eax, %es
+  movl %eax, %gs
+  movl %eax, %fs
+  movl %eax, %ss
+
+  /*  Initialize the kernel stack. */
+  movl $STACK_START, %esp
+  movl $STACK_START, %ebp
+
+  call EXT_C(cmain)
+```
+
+En la función C inicial del kernel inicializaremos todos los módulos que
+componen el fOS en el siguiente orden:
+
+1. Teclado
+2. Pantalla
+3. MMU
+4. TSS
+5. VFS
+6. Scheduler
+7. Tareas
+8. IDT
+9. PIC
+10. Modulos de booteo (solo el ramdisk por ahora).
+
+Y saltaremos a la tarea IDLE.
+
+```C
+// Kernel starting point.
+// We can assume we are in 32 bit protected mode. A20 enabled.
+void cmain() {
+  kb_init();
+  terminal_init();
+  kprintf("Kernel code: start: 0x%x, end: 0x%x\n", &_kernel_start_,
+          &_kernel_end_);
+  mmu_init(); // WARN: NO MMU BEFORE THIS POINT!
+  tss_init();
+  vfs_init();
+  sched_init();
+  tasks_init();
+  idt_init();
+  load_idt();
+  pic_reset();
+  pic_enable();
+  set_up_pit(2048);
+  init_modules();
+
+  // File system stuff.
+  // For now we have a Virtual File System layer and a driver for USTAR format
+  // which we will use as a file-system in read-only mode.
+  // The steps needed are:
+  //  1. Initialize the VFS structures. (Which we did earlier.)
+  //  2. Update the driver's fs_start variable so it knows where to look for.
+  module_t *ramdisk_mod = get_module_by_type(RAMDISK);
+  kprintf("Initramfs loaded at: 0x%x\n", (void *)ramdisk_mod);
+  ustar_fs_init(ramdisk_mod->mod_start);
+
+  jump_to_idle_task();
+  while (true) {
+  }
+}
+```
 
 ```mermaid
 ---
+title: Secuencia de booteo
 config:
-  htmlLabels: false
 ---
-flowchart TB
+flowchart TD
   grub.cfg["`**grub.cfg**
   Puntero a ejecutable del OS
   Punteros a módulos de boot
@@ -226,7 +388,6 @@ flowchart TB
   `"]
   cpu["`
   **CPU**
-  Segmentos
   A20 Enabled
   CR0.PG = 0
   CR0.PE = 1
@@ -236,22 +397,24 @@ flowchart TB
     grub.cfg
   end
 
-  subgraph boot.S
-    direction TB
-    mboot2_header
-    multiboot_entry -- Configura --> stack
-    stack -- Carga --> GDT
-    GDT -- Salto largo a --> modo_protegido
-  end
-
   subgraph kernel.c
     cmain
   end
 
+  subgraph boot.S
+    direction TB
+    mboot2_header
+    multiboot_entry -- Carga --> GDT
+    GDT -- Salto largo a --> modo_protegido
+    modo_protegido -- Inicializa --> Segmentos
+    Segmentos -- Inicializa --> Stack
+  end
+
+
   GRUB -- Lee --> mboot2_header
   mboot2_header -- Configura --> cpu
   cpu -- Salta a --> multiboot_entry
-  modo_protegido -- Salta a --> cmain
+  Stack -- Salta a --> cmain
 ```
 
 _Referencias:_
