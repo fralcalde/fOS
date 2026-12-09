@@ -19,7 +19,7 @@
 #define KB_BUF_SIZE 256
 
 static kb_event_t event_buf[KB_BUF_SIZE];
-static uint8_t buf_pos = 0;
+static uint32_t buf_pos = 0;
 static uint8_t modifiers = 0;
 static spinlock_t spinlock = {.locked = true};
 
@@ -321,13 +321,15 @@ int keyboard_close(int fd_ignored) { return 0; }
 size_t keyboard_read(int fd_ignored, void *buf, size_t nbytes) {
   acquire(&spinlock);
   size_t i = 0;
+  char c = '\0';
 
-  while (i < nbytes) {
-    char c = kb_read_buffer();
+  while (i < nbytes && c != '\0') {
+    c = kb_read_buffer();
     *(char *)(buf + i) = c;
     i++;
   }
 
+  release(&spinlock);
   *(char *)(buf + i) = '\0';
   return i;
 }

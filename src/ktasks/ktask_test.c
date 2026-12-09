@@ -76,6 +76,7 @@ void ktask_file_test() {
   char *keyb_char = mmu_kmalloc(1);
   while (true) {
     printf("Keyb input: ");
+
     do {
       vfs_read(fd4, keyb_char, 1);
       printf("%c", keyb_char);

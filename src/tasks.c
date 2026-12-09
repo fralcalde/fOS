@@ -170,16 +170,12 @@ size_t end_task(task_id_t task_id) {
  * Inicializa el sistema de manejo de tareas
  */
 void tasks_init(void) {
-  size_t task_id = 0;
-  // Initialize tasks' mountpoint
-  // vfs_mount("ignored", "/dev/tasks", "ramfs");
-  // Dibujamos la interfaz principal
-  // tasks_screen_draw();
-
   // Creamos las tareas
+  size_t task_id = 0;
   // task_id = create_kernel_task((paddr_t)&ktask_elf_test);
   // sched_enable_task(task_id);
-  //
+  task_id = create_kernel_task((paddr_t)&ktask_file_test);
+  sched_enable_task(task_id);
   task_id = create_kernel_task((paddr_t)&ktask_launch_shell);
   sched_enable_task(task_id);
   select_task(task_id);
@@ -329,9 +325,9 @@ void tasks_screen_draw(void) {
 void tasks_input_process(uint8_t scancode) {
   uint8_t *keyboard_state = (uint8_t *)&ENVIRONMENT->keyboard;
   task_block_t *sel_tb = &task_blocks[selected_task];
-  char input;
+  char input = '\0';
 
-  // Update shared structure: keyboard state (Old AyOC's method.)
+  // Update shared structure: keyboard state (Old AyOC2's method.)
   // I keep it since it is also useful for real-time things like PONG.
   // Instead of reading input from the file interface, PONG checks the shared
   // state each frame...
@@ -349,6 +345,8 @@ void tasks_input_process(uint8_t scancode) {
     return;
   }
 
+  // If we have a task selected, we write from the keyboard buffer to the
+  // standard input of the task.
   if (sel_tb->state != TASK_SLOT_FREE) {
     // Send input to keyboard driver
     input = kb_process_scancode(scancode);
