@@ -4,16 +4,15 @@ SECTIONS {
 	. = 4K;
 
 	_kernel_start_ = .;
-  .text.start : {
-		*( .multiboot )
-    src/bootloader/multiboot2/boot.o( .text )
+  .text.boot : {
+    src/bootloader/multiboot2/boot.o (.text)
   }
 
   .text : ALIGN(CONSTANT(MAXPAGESIZE)) {
 		_TEXT_START_ = .;
-		EXCLUDE_FILE(src/idle.o src/tareas/shell/ash.o) *(.text)
+		EXCLUDE_FILE(src/idle.o) *(.text)
 		_TEXT_END_ = .;
-		}
+	}
 
   .data : ALIGN(CONSTANT(MAXPAGESIZE)) {
 		_DATA_START_ = .;

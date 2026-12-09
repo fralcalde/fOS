@@ -18,7 +18,7 @@ CFLAG_GDB=-ggdb
 CFLAG_OPTIMIZATION=-O0
 CFLAGS=-std=c99 -m32 -march=i386 -ffreestanding -fno-pie \
 			 -fno-zero-initialized-in-bss -fno-stack-protector \
-			 -Wall -Wextra -pedantic
+#			 -Wall -Wextra -pedantic
 
 KERNEL_CFLAGS=$(CFLAGS) $(CFLAG_GDB) $(CFLAG_OPTIMIZATION)
 

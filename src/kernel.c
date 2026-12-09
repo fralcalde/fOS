@@ -47,8 +47,7 @@ void cmain() {
   terminal_init();
   kprintf("Kernel code: start: 0x%x, end: 0x%x\n", &_kernel_start_,
           &_kernel_end_);
-  // NO MMU BEFORE THIS POINT!
-  mmu_init();
+  mmu_init(); // WARN: NO MMU BEFORE THIS POINT!
   tss_init();
   vfs_init();
   sched_init();
@@ -69,17 +68,13 @@ void cmain() {
   // For now we have a Virtual File System layer and a driver for USTAR format
   // which we will use as a file-system in read-only mode.
   // The steps needed are:
-  // 	1. Initialize the VFS structures.
+  // 	1. Initialize the VFS structures. (Which we did earlier.)
   // 	2. Update the driver's fs_start variable so it knows where to look for.
   module_t *ramdisk_mod = get_module_by_type(RAMDISK);
   kprintf("Initramfs loaded at: 0x%x\n", (void *)ramdisk_mod);
   ustar_fs_init(ramdisk_mod->mod_start);
 
-  load_initial_task();
-  jump_to_task(IDLE_TASK_SEL);
-
-  // Jump to idle task
-
+  jump_to_idle_task();
   while (true) {
   }
 }

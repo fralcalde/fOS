@@ -233,7 +233,7 @@ void load_initial_task() {
   // ltr ax
 }
 
-void jump_to_task(uint16_t selector) {
+void jump_to_idle_task() {
   __asm__ volatile("ljmp %0,%1"
                    :
                    : "i"(IDLE_TASK_SEL), "i"(0x0)

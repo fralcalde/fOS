@@ -28,9 +28,6 @@
 # define EXT_C(sym)                     sym
 #endif
 
-/*  The size of our stack (16KB). */
-#define STACK_SIZE                      0x4000
-
 /*  The flags for the Multiboot header. */
 #ifdef __ELF__
 # define AOUT_KLUDGE 0
@@ -94,8 +91,10 @@ framebuffer_tag_end:*/
         .long 8
 multiboot_header_end:
 multiboot_entry:
-        /*  Initialize the stack pointer. */
-        movl $(stack + STACK_SIZE), %esp
+        /*  Temporal stack pointer for passing arguments to C function
+        print_multiboot2.
+        The _tmp_stack_ symbol is defined in the halt_message section. */
+        movl $(tmp_stack + STACK_SIZE), %esp
 
         /*  Reset EFLAGS. */
         pushl $0
@@ -107,6 +106,7 @@ multiboot_entry:
         pushl %eax
 
 				call EXT_C(print_multiboot2)
+        /* load_gdt defined in kernel.c */
 				call EXT_C(load_gdt)
 
 				ljmp $CS_RING_0_SEL, $modo_protegido
@@ -120,6 +120,7 @@ modo_protegido:
 		movl %eax, %fs
 		movl %eax, %ss
 
+    /*  Initialize the kernel stack. */
 		movl $STACK_START, %esp
 		movl $STACK_START, %ebp
 
@@ -132,4 +133,4 @@ halt_message:
         .asciz "Halted."
 
         /*  Our stack area. */
-        .comm stack, STACK_SIZE
+        .comm tmp_stack, STACK_SIZE

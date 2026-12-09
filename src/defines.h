@@ -19,7 +19,10 @@ TALLER System Programming - Arquitectura y Organizacion de Computadoras - FCEN
 #define CS_RING_0_SEL (GDT_IDX_CODE_0 << 3)
 #define DS_RING_0_SEL (GDT_IDX_DATA_0 << 3)
 
+// The physical address of the kernel stack
 #define STACK_START 0x25000
+// The size of the kernel stack (4KB).
+#define STACK_SIZE 0x1000
 
 /* Misc */
 /* -------------------------------------------------------------------------- */
