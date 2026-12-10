@@ -28,7 +28,8 @@ size_t sched_status = 1;
  * @param task_id la tarea a deshabilitar
  */
 void sched_disable_task(size_t task_id) {
-  kassert(task_id >= 0 && task_id < MAX_TASKS, "Invalid task_id");
+  kassert(task_id >= 0 && task_id < MAX_TASKS,
+          "sched_disable_task: Invalid task_id");
   task_blocks[task_id].state = TASK_PAUSED;
 }
 
@@ -38,7 +39,8 @@ void sched_disable_task(size_t task_id) {
  * @param task_id la tarea a habilitar
  */
 void sched_enable_task(size_t task_id) {
-  kassert(task_id >= 0 && task_id < MAX_TASKS, "Invalid task_id");
+  kassert(task_id >= 0 && task_id < MAX_TASKS,
+          "sched_enable_task: Invalid task_id");
   task_blocks[task_id].state = TASK_RUNNABLE;
 }
 
@@ -82,6 +84,7 @@ uint16_t sched_next_task(void) {
 }
 
 void sched_deschedule(size_t task_id) {
-  kassert(task_id >= 0 && task_id < MAX_TASKS, "Invalid task_id");
+  kassert(task_id >= 0 && task_id < MAX_TASKS,
+          "sched_deschedule: Invalid task_id");
   task_blocks[task_id].state = TASK_SLOT_FREE;
 }

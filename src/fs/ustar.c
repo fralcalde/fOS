@@ -42,7 +42,7 @@ ustar_header_t *tar_file_lookup(const char *filename) {
       strcpy(tar_filename, current_record->file_name);
     }
 
-    if (strcmp(tar_filename, filename)) {
+    if (strcmp(tar_filename, filename) == 0) {
       return current_record;
     }
 

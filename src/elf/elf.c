@@ -5,7 +5,8 @@
 
 bool verify_executable_header(Elf32_Ehdr *header) {
   bool res = false;
-  res = strcmp(ELF32_MAGIC, (const char *)header->e_ident);
+  // The ELF MAGIC is 4 bytes long
+  res = memcmp(ELF32_MAGIC, (const char *)header->e_ident, 4) == 0;
   return res;
 }
 

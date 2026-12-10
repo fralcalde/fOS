@@ -94,7 +94,7 @@ void print_multiboot2(unsigned long magic, unsigned long addr) {
       char *module_name = ((struct multiboot_tag_module *)tag)->cmdline;
       paddr_t mod_start = ((struct multiboot_tag_module *)tag)->mod_start;
       paddr_t mod_end = ((struct multiboot_tag_module *)tag)->mod_end;
-      if (strcmp("ramdisk", module_name)) {
+      if (strcmp("ramdisk", module_name) == 0) {
         rm_printf("Ramdisk module found!\n");
         pre_register_module(RAMDISK, mod_start, mod_end);
       }

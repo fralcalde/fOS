@@ -91,12 +91,12 @@ void process_line(char *line) {
 
   char *first_token = strtok(line, TOKEN_DELIMITERS);
 
-  if (strcmp(first_token, CMD_HELP)) {
+  if (strcmp(first_token, CMD_HELP) == 0) {
     print_help();
     return;
   }
 
-  if (strcmp(first_token, CMD_ECHO)) {
+  if (strcmp(first_token, CMD_ECHO) == 0) {
     char *msg = line + strlen(first_token) + 1;
     printf("%s\n", msg);
     return;

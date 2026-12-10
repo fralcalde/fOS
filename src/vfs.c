@@ -48,7 +48,7 @@ int vfs_mount(char *device, char *target, char *fs_type) {
   strcpy(mountpoints[i].device, device);
   mountpoints[i].operations = mmu_kmalloc(sizeof(fs_operations_t));
 
-  if (strcmp(fs_type, "ramfs")) {
+  if (strcmp(fs_type, "ramfs") == 0) {
     mountpoints[i].operations->open = &ramfs_open;
     mountpoints[i].operations->read = &ramfs_read;
     mountpoints[i].operations->write = &ramfs_write;
@@ -58,7 +58,7 @@ int vfs_mount(char *device, char *target, char *fs_type) {
     mountpoints[i].operations->fstat = &ramfs_fstat;
   }
 
-  if (strcmp(fs_type, "ustar")) {
+  if (strcmp(fs_type, "ustar") == 0) {
     mountpoints[i].operations->open = &ustar_open;
     mountpoints[i].operations->read = &ustar_read;
     mountpoints[i].operations->write = &ustar_write;
@@ -68,7 +68,7 @@ int vfs_mount(char *device, char *target, char *fs_type) {
     mountpoints[i].operations->fstat = &ustar_fstat;
   }
 
-  if (strcmp(fs_type, "keyboard")) {
+  if (strcmp(fs_type, "keyboard") == 0) {
     mountpoints[i].operations->open = &keyboard_open;
     mountpoints[i].operations->read = &keyboard_read;
     mountpoints[i].operations->write = &keyboard_write;
@@ -76,7 +76,7 @@ int vfs_mount(char *device, char *target, char *fs_type) {
     mountpoints[i].operations->lseek = NULL;
   }
 
-  if (strcmp(fs_type, "terminal")) {
+  if (strcmp(fs_type, "terminal") == 0) {
     mountpoints[i].operations->open = &terminal_open;
     mountpoints[i].operations->read = &terminal_read;
     mountpoints[i].operations->write = &terminal_write_from_buf;

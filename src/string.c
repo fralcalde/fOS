@@ -76,14 +76,17 @@ uint32_t strlen(const char *string) {
 }
 
 int strcmp(const char *s1, const char *s2) {
-  bool res = true;
-  while (*s1 != '\0' && res) {
-    res &= *s1 == *s2;
-    s1++;
-    s2++;
+  size_t min_len = 0;
+  size_t s1_len = strlen(s1);
+  size_t s2_len = strlen(s2);
+
+  if (s1_len <= s2_len) {
+    min_len = s1_len;
+  } else {
+    min_len = s2_len;
   }
 
-  return res;
+  return memcmp(s1, s2, min_len + 1);
 }
 
 void strcpy(char *dst, const char *src) {
