@@ -370,6 +370,8 @@ void cmain() {
 }
 ```
 
+#### Grafico 2: Secuencia de booteo
+
 ```mermaid
 ---
 title: Secuencia de booteo
@@ -422,37 +424,35 @@ _Referencias:_
 - _[boot.S](https://www.gnu.org/software/grub/manual/multiboot2/multiboot.html#boot_002eS)_
 - _[kernel.c](https://www.gnu.org/software/grub/manual/multiboot2/multiboot.html#kernel_002ec)_
 
-### Controlador de teclado
+### Unidad de tareas (TASKS) y Scheduler
 
-El kernel de AyOC2 tiene implementado un controlador de teclado, pero se tomó
-la decisión de re-implementarlo para poder acceder a datos de input a través de
-la capa de VFS, o sea, como un archivo.
+La unidad de tareas toma la función de creación y destrucción de tareas, de
+manejar el bucle de ejecución de tareas, de enviar el input de usuario a la
+tarea seleccionada, de dibujar en pantalla el output de la tarea seleccionada y
+de mantener los `task_block`.
 
-Se inicializa:
-- un espacio en memoria de un tamaño apropiado y se lo llena de
-ceros para utilizar como un buffer.
-- un byte para usar como mascara según los modificadores (Shift, Alt, etc).
-- un spinlock para las tareas que esperan por entrada de datos del usuario.
+En el caso de fOS el scheduler puede ser considerado parte del modulo de
+tareas por su dependencia directa con las estructuras de datos y su pequeño
+alcance.
 
-```C
-// No idea what a good size is. For now let's go with 256.
-#define KB_BUF_SIZE 256
+#### struct `task_block_t`
 
-static kb_event_t event_buf[KB_BUF_SIZE];
-static uint8_t buf_pos = 0;
-static uint8_t modifiers = 0;
-static spinlock_t spinlock = {.locked = true};
+Es una estructura fundamental para el funcionamiento del kernel. Está formada
+por:
 
-```
+- El identificador único.
+- El selector de la entrada de GDT.
+- La dirección del directorio de páginas (CR3)
+- El tipo de tarea. (KERNEL o USER).
+- El estado del `task_block` para el Scheduler. (FREE, RUNNABLE o PAUSED).
+- La dirección virtual de comienzo del código.
+- La dirección física del bitmap de memoria virtual.
+- La cantidad de páginas de memoria utilizadas.
+- La lista de archivos abiertos.
 
-### Controlador de pantalla
 
 ### Unidad de manejo de memoria (MMU)
 
 ### Syscalls
-
-### Unidad de tareas (TASKS)
-
-### Scheduler
 
 ### Sistema virtual de archivos (VFS)
