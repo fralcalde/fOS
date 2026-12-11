@@ -37,11 +37,18 @@ typedef struct task_block_t {
   int open_fds[TASKS_MAX_OPEN_FILES];
 } task_block_t;
 
+// Physical address of the task block table
 static task_block_t *task_blocks = (task_block_t *)TASK_BLOCKS_PAGE;
 
 // We can select tasks to see their execution by pressing <Tab>.
 static unused task_id_t selected_task = 0;
 
+// Tasks module initialization
+void tasks_init(void);
+void load_initial_task(void);
+void jump_to_idle_task(void);
+
+// Task creation and destruction
 size_t tasks_get_free_gdt_id();
 size_t tasks_get_free_task_id();
 void task_init_fds(size_t task_id);
@@ -51,22 +58,21 @@ size_t end_task(task_id_t task_id);
 size_t end_ktask(task_id_t task_id);
 size_t end_utask(task_id_t task_id);
 
-void tasks_init(void);
-uint32_t get_task_cr3(size_t task_id);
-void select_task(size_t task_id);
+// Tasks update loop
+void tasks_update(void);
+void tasks_gather_input(void);
+void tasks_screen_update(void);
+
+// TASK space <- translation -> VFS space
 int task_get_vfs_fd(size_t task_id, int task_fd);
 int task_add_open_fd(size_t task_id, int vfs_fd);
 void task_remove_open_fd(size_t task_id, int task_fd);
-void load_initial_task(void);
-void jump_to_idle_task();
 
-void tasks_update(void);
-
-void sycall_topo(task_block_t *);
-void tasks_syscall_draw(ca *viewport);
-void tasks_screen_update(void);
-void tasks_screen_draw(void);
+// Keyboard interrupt handler
 void tasks_input_process(uint8_t scancode);
+
+uint32_t get_task_cr3(size_t task_id);
+void select_task(size_t task_id);
 void tasks_tick(void);
 int tasks_get_current_task();
 

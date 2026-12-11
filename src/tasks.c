@@ -8,7 +8,6 @@
 #include "bitmap.h"
 #include "colors.h"
 #include "defines.h"
-#include "fs/ramfs.h"
 #include "kassert.h"
 #include "keyboard.h"
 #include "ktasks/ktask_test.h"
@@ -22,8 +21,7 @@
 #include "terminal.h"
 #include "tss.h"
 #include "types.h"
-
-void tasks_screen_draw();
+#include "vfs.h"
 
 size_t tasks_get_free_gdt_id() {
   size_t gdt_id;
@@ -271,43 +269,12 @@ void jump_to_idle_task() {
   // jmp selector:0x0
 }
 
-// Asume table has enough space.
-// FIXME: Old and ugly.
-void syscall_topo(task_block_t *table) {
-  task_block_t *tb = task_blocks;
-  for (size_t i = 0; i < MAX_TASKS; i++) {
-    *(table + i) = *(tb + i);
-  }
-}
-
-/**
- * Dibuja la pantalla de la tarea actual en su rectángulo correspondiente.
- */
-void tasks_syscall_draw(ca *viewport) {
-  // If the current task is not the selected task, ignore the draw request
-  if (current_task != selected_task) {
-    return;
-  }
-  // La tarea nos dió un puntero para mostrar en su ventanita, antes de hacer
-  // algo estaría bueno chequear que ese puntero es efectivamente de la tarea
-  uintptr_t viewport_addr = (uintptr_t)viewport;
-  // Si el viewport termina después de la memoria de la tarea ignoramos la
-  // syscall NOTA: `sizeof(*viewport)` nos da el tamaño del array :)
-  if (TASK_SHARED_PAGE <= viewport_addr + sizeof(*viewport))
-    return;
-  size_t task_id = current_task;
-  kassert(task_id <= MAX_TASKS, "task_id fuera del rango valido!");
-
-  // Copiamos el viewport al lugar destino
-  ca(*p)[VIDEO_COLS] = (ca(*)[VIDEO_COLS])VIDEO;
-  for (uint32_t y = 0; y < TASK_VIEWPORT_HEIGHT; y++) {
-    for (uint32_t x = 0; x < TASK_VIEWPORT_WIDTH; x++) {
-      p[y + 1][x] = *(viewport + y * TASK_VIEWPORT_WIDTH + x);
-    }
-  }
-}
-
 void tasks_update(void) {
+  tasks_gather_input();
+  tasks_screen_update();
+}
+
+void tasks_gather_input(void) {
   task_block_t *sel_tb = &task_blocks[selected_task];
   // Gather input
   char input = '\0';
@@ -315,9 +282,6 @@ void tasks_update(void) {
 
   // Pass input
   vfs_write(sel_tb->open_fds[STDIN_FILENO], &input, read_bytes);
-
-  // Update screen
-  tasks_screen_update();
 }
 
 /**
@@ -356,15 +320,6 @@ void tasks_screen_update(void) {
   default:
     print("update tasks' state list pls", 20, 0, C_FG_WHITE | C_BG_RED);
   }
-}
-
-/**
- * Dibuja los marcos y títulos iniciales de la "interfaz" del sistema.
- */
-void tasks_screen_draw(void) {
-  screen_draw_box(0, 0, TASK_VIEWPORT_HEIGHT, TASK_VIEWPORT_WIDTH, ' ',
-                  C_BG_BLACK);
-  tasks_screen_update();
 }
 
 /**

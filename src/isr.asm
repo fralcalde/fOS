@@ -227,63 +227,13 @@ _isr33:
 %define offset_ESI 4
 %define offset_EDI 0
 
-global _isr88
-; Syscall para que una tarea dibuje en su pantalla
-; TODO: CHECK FOR DEAD CODE
-_isr88:
-  pushad
-  push eax
-  call tasks_syscall_draw
-  add esp, 4
-  popad
-  iret
-
 global _isr89
 ; Syscall para de-scheduling de tareas
-; TODO: CHECK FOR DEAD CODE
 _isr89:
 	call sched_next_task
 	mov word [sched_task_selector], ax
 	jmp far [sched_task_offset]
 	iret
-
-global _isr90
-; Syscall malloco para alojar memoria
-; TODO: CHECK FOR DEAD CODE
-_isr90:	
-	pushad
-	push eax ; size_t bytes
-	call mmu_malloco ; eax = void* mmu_malloco(size_t bytes)
-	add esp, 4
-	mov [esp + offset_EAX], eax ; pisar eax antiguo en la pila
-	popad
-	iret
-
-global _isr91
-; Syscall freeloco para desalojar memoria
-_isr91:
-	pushad
-	push eax ; void *virt
-	call mmu_free; void mmu_free(void *virt)
-	add esp, 4
-	popad
-	iret
-
-global _isr92
-; Syscall topo returns running task_blocks
-; TODO: CHECK FOR DEAD CODE
-_isr92:
-	pushad
-	push eax ; task_block *tbs
-	call syscall_topo ; void syscall_topo(task_block *tbs)
-	add esp, 4
-	popad
-	iret
-
-global _isr98
-_isr98:
-  mov eax, 0x62
-  iret
 
 ; Entry for all syscalls
 global _isr128

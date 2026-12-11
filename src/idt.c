@@ -80,18 +80,12 @@ void idt_init() {
   IDT_ENTRY0(19);
   IDT_ENTRY0(20);
 
-  // COMPLETAR: Interrupciones de reloj y teclado
+  // Interrupciones de reloj y teclado
   IDT_ENTRY0(32);
   IDT_ENTRY0(33);
 
-  // COMPLETAR: Syscalls
-  IDT_ENTRY3(88);
+  // Syscalls
   IDT_ENTRY3(89);
-  IDT_ENTRY3(90);
-  IDT_ENTRY3(91);
-  IDT_ENTRY3(92);
-  IDT_ENTRY3(98);
-
   IDT_ENTRY3(128);
 }
 

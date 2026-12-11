@@ -4,10 +4,8 @@
 #include "kassert.h"
 #include "keyboard.h"
 #include "mmu.h"
-#include "sched.h"
 #include "stdio.h"
 #include "string.h"
-#include "tasks.h"
 #include "terminal.h"
 
 #define SEPARATOR '/'
