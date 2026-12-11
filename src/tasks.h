@@ -43,7 +43,7 @@ static task_block_t *task_blocks = (task_block_t *)TASK_BLOCKS_PAGE;
 // We can select tasks to see their execution by pressing <Tab>.
 static unused task_id_t selected_task = 0;
 
-// Tasks module initialization
+// Kernel initialization functions
 void tasks_init(void);
 void load_initial_task(void);
 void jump_to_idle_task(void);
@@ -63,7 +63,7 @@ void tasks_update(void);
 void tasks_gather_input(void);
 void tasks_screen_update(void);
 
-// TASK space <- translation -> VFS space
+// TASK space file descriptors <- translation -> VFS space file descriptors
 int task_get_vfs_fd(size_t task_id, int task_fd);
 int task_add_open_fd(size_t task_id, int vfs_fd);
 void task_remove_open_fd(size_t task_id, int task_fd);

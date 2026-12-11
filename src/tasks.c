@@ -23,6 +23,35 @@
 #include "types.h"
 #include "vfs.h"
 
+void tasks_init(void) {
+  // Creamos las tareas
+  size_t task_id = 0;
+  task_id = create_kernel_task((paddr_t)&ktask_file_test);
+  sched_enable_task(task_id);
+  task_id = create_kernel_task((paddr_t)&ktask_launch_shell);
+  sched_enable_task(task_id);
+  // select_task(task_id);
+}
+
+// Load into task register the initial task
+void load_initial_task() {
+  __asm__ volatile("mov %0, %%ax\n"
+                   "ltr %%ax"
+                   :
+                   : "i"(INITIAL_TASK_SEL)
+                   : "memory", "cc");
+  // mov ax, INITIAL_TASK_SEL
+  // ltr ax
+}
+
+void jump_to_idle_task() {
+  __asm__ volatile("ljmp %0,%1"
+                   :
+                   : "i"(IDLE_TASK_SEL), "i"(0x0)
+                   : "memory", "cc");
+  // jmp selector:0x0
+}
+
 size_t tasks_get_free_gdt_id() {
   size_t gdt_id;
   // Find available gdt entry id.
@@ -198,77 +227,6 @@ size_t end_utask(task_id_t task_id) {
   return 0;
 }
 
-/**
- * Inicializa el sistema de manejo de tareas
- */
-void tasks_init(void) {
-  // Creamos las tareas
-  size_t task_id = 0;
-  // task_id = create_kernel_task((paddr_t)&ktask_elf_test);
-  // sched_enable_task(task_id);
-  task_id = create_kernel_task((paddr_t)&ktask_file_test);
-  sched_enable_task(task_id);
-  task_id = create_kernel_task((paddr_t)&ktask_launch_shell);
-  sched_enable_task(task_id);
-  // select_task(task_id);
-}
-
-uint32_t get_task_cr3(size_t task_id) { return tss_tasks[task_id].cr3; }
-
-void select_task(size_t task_id) {
-  terminal_clear();
-  selected_task = task_id;
-}
-
-int task_get_vfs_fd(size_t task_id, int task_fd) {
-  int vfs_fd = -1;
-  task_block_t *tb = &task_blocks[task_id];
-  vfs_fd = tb->open_fds[task_fd];
-  return vfs_fd;
-}
-
-int task_add_open_fd(size_t task_id, int vfs_fd) {
-  int task_fd = -1;
-  task_block_t *tb = &task_blocks[task_id];
-  int *open_fds = tb->open_fds;
-
-  for (size_t i = 0; i < TASKS_MAX_OPEN_FILES; i++) {
-    int fd = tb->open_fds[i];
-    if (fd == -1) {
-      tb->open_fds[i] = vfs_fd;
-      task_fd = i;
-    }
-  }
-
-  kassert(task_fd != -1, "The task exceeded TASKS_MAX_OPEN_FILES");
-
-  return task_fd;
-}
-
-void task_remove_open_fd(size_t task_id, int task_fd) {
-  task_block_t *tb = &task_blocks[task_id];
-  tb->open_fds[task_fd] = -1;
-}
-
-// Load into task register the initial task
-void load_initial_task() {
-  __asm__ volatile("mov %0, %%ax\n"
-                   "ltr %%ax"
-                   :
-                   : "i"(INITIAL_TASK_SEL)
-                   : "memory", "cc");
-  // mov ax, INITIAL_TASK_SEL
-  // ltr ax
-}
-
-void jump_to_idle_task() {
-  __asm__ volatile("ljmp %0,%1"
-                   :
-                   : "i"(IDLE_TASK_SEL), "i"(0x0)
-                   : "memory", "cc");
-  // jmp selector:0x0
-}
-
 void tasks_update(void) {
   tasks_gather_input();
   tasks_screen_update();
@@ -322,6 +280,36 @@ void tasks_screen_update(void) {
   }
 }
 
+int task_get_vfs_fd(size_t task_id, int task_fd) {
+  int vfs_fd = -1;
+  task_block_t *tb = &task_blocks[task_id];
+  vfs_fd = tb->open_fds[task_fd];
+  return vfs_fd;
+}
+
+int task_add_open_fd(size_t task_id, int vfs_fd) {
+  int task_fd = -1;
+  task_block_t *tb = &task_blocks[task_id];
+  int *open_fds = tb->open_fds;
+
+  for (size_t i = 0; i < TASKS_MAX_OPEN_FILES; i++) {
+    int fd = tb->open_fds[i];
+    if (fd == -1) {
+      tb->open_fds[i] = vfs_fd;
+      task_fd = i;
+    }
+  }
+
+  kassert(task_fd != -1, "The task exceeded TASKS_MAX_OPEN_FILES");
+
+  return task_fd;
+}
+
+void task_remove_open_fd(size_t task_id, int task_fd) {
+  task_block_t *tb = &task_blocks[task_id];
+  tb->open_fds[task_fd] = -1;
+}
+
 /**
  * Updates shared structures when keyboard interrupts happen.
  * Updates the selected task if the pressed key is <Tab>.
@@ -351,6 +339,13 @@ void tasks_input_process(uint8_t scancode) {
 
   // Keyboard update internal buffer
   kb_process_scancode(scancode);
+}
+
+uint32_t get_task_cr3(size_t task_id) { return tss_tasks[task_id].cr3; }
+
+void select_task(size_t task_id) {
+  terminal_clear();
+  selected_task = task_id;
 }
 
 /**
