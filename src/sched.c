@@ -7,8 +7,6 @@
 */
 
 #include "sched.h"
-
-#include "i386.h"
 #include "kassert.h"
 #include "tasks.h"
 #include <stdint.h>
@@ -21,6 +19,11 @@ size_t current_task = 0;
 
 // We start the scheduler stopped
 size_t sched_status = 1;
+
+/**
+ * Inicializa el scheduler
+ */
+void sched_init(void) { sched_status = 0; }
 
 /**
  * Deshabilita una tarea en el scheduler
@@ -43,11 +46,6 @@ void sched_enable_task(size_t task_id) {
           "sched_enable_task: Invalid task_id");
   task_blocks[task_id].state = TASK_RUNNABLE;
 }
-
-/**
- * Inicializa el scheduler
- */
-void sched_init(void) { sched_status = 0; }
 
 /**
  * Obtiene la siguiente tarea disponible con una política round-robin. Si no
