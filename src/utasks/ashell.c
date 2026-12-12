@@ -11,6 +11,7 @@
 // Built-in commands
 #define CMD_HELP "help"
 #define CMD_ECHO "echo"
+#define CMD_EXIT "exit"
 
 #define GREETING "Welcome to ASH v0.0.1"
 #define GREETING_HELP "Type '" CMD_HELP "'."
@@ -102,6 +103,11 @@ void process_line(char *line) {
     return;
   }
 
+  if (strcmp(first_token, CMD_EXIT) == 0) {
+    printf("Bye bye.");
+    syscall_exit();
+  }
+
   printf("ASH: Unrecognized command '%s'. Try '" CMD_HELP "'.\n", first_token);
 }
 
@@ -111,4 +117,6 @@ void print_help() {
   printf("\t\tPrints this helpful message.\n");
   printf("\t" CMD_ECHO " <msg>\n");
   printf("\t\tPrints <msg> back into the standard output.\n");
+  printf("\t" CMD_EXIT "\n");
+  printf("\t\tKills this shell.\n");
 }
