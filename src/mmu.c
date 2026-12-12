@@ -106,6 +106,9 @@ paddr_t mmu_init_kernel_dir(void) {
   return KERNEL_PAGE_DIR;
 }
 
+/** mmu_map kernel maps the kernel area in the task given by the cr3. It uses
+ * identity mapping from 0x0 to 0x3FFFFF.
+ */
 void mmu_map_kernel(uint32_t cr3) {
   for (uint32_t i = 0; i < USER_FREE_PAGES_START / PAGE_SIZE; i++) {
     mmu_map_page(cr3, i * PAGE_SIZE, i * PAGE_SIZE, MMU_P);
@@ -127,30 +130,16 @@ void mmu_map_user_stack(uint32_t cr3, paddr_t addr) {
   mmu_map_page(cr3, TASK_STACK_BASE - PAGE_SIZE, addr, MMU_U | MMU_W | MMU_P);
 }
 
-/**
- * mmu_init_task_dir inicializa las estructuras de paginación vinculadas a una
- * tarea cuyo código se encuentra en la dirección phy_start
- * @param phy_start es la dirección donde comienzan las dos páginas de código
- * de la tarea asociada a esta llamada
+/** mmu_init_task_dir inicializa la estructura de paginación vinculada a una
+ * tarea
  * @return el contenido que se ha de cargar en un registro CR3 para la tarea
  * asociada a esta llamada
- * @warn Descripción altamente desactualizada.
  */
 paddr_t mmu_init_task_dir() {
   pd_entry_t *tpd = (pd_entry_t *)mmu_kpfalloc(1);
 
   // Must clean the page if we want to initialize the paging structures.
   zero_page((paddr_t)tpd);
-
-  // Mapeamos el area de kernel para esta tarea.
-  // Identity mapping. 0x0 -> 0x3FFFFF
-  // mmu_map_kernel(tpd);
-
-  // Map vspace_bitmap
-  // Map user stack
-
-  // Memoria compartida
-  // mmu_map_page((uint32_t)tpd, TASK_SHARED_PAGE, SHARED, MMU_U | MMU_P);
 
   return (paddr_t)tpd;
 }

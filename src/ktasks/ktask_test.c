@@ -13,6 +13,7 @@ void wait_for_enter() {
   while (*input != '\n') {
     vfs_read(STDIN_FILENO, input, 1);
   }
+  memset(input, '\0', 1);
   mmu_kpffree((vaddr_t)input);
 }
 
@@ -20,38 +21,52 @@ void ktask_file_test() {
   // File testing!!
 
   printf("This kernel task performs some file tests.\n"
-         "First let's try opening a file and reading only 32 bytes of data "
+         "1. First let's try opening a file and reading only 32 bytes of data "
          "from it.\n");
+  printf("Press enter to continue...\n\n");
+  wait_for_enter();
 
   // Reading file from initramdisk.
   char *data = mmu_kmalloc(32);
   memset(data, '\0', 32);
   int fd = vfs_open("/initramdisk/lorem-ipsum", O_RDONLY);
   vfs_read(fd, data, 31);
-  printf("Reading 32 bytes from file /initramdisk/lorem-ipsum: \n%s\n", data);
+  printf("Reading 32 bytes from file /initramdisk/lorem-ipsum: \n%s\n\n", data);
+
+  printf("2. Now let's try to read some file stats:\n");
   printf("Press enter to continue...\n\n");
   wait_for_enter();
 
-  printf("Now let's try to read some file stats:\n");
   // ustar_fstat testing
   stat_t *lorem_stat = mmu_kmalloc(sizeof(stat_t));
   vfs_fstat(fd, lorem_stat);
-
   printf("fstat returned: \n");
   printf("\tstatus: %i\n", lorem_stat->status);
   printf("\tfs_file_id: %i\n", lorem_stat->fs_file_id);
   printf("\tflags: %b\n", lorem_stat->flags);
   printf("\tfile_size: %zu\n", lorem_stat->file_size);
   printf("\n");
+
+  printf("3. Now that we know the file size we can read the whole thing:\n");
   printf("Press enter to continue...\n\n");
   wait_for_enter();
 
-  printf("Now that we know the file size we can read the whole thing:\n");
   memset(data, '\0', PAGE_SIZE - 1);
   vfs_read(fd, data, lorem_stat->file_size);
   printf("%s\n", data);
-
   mmu_kpffree((vaddr_t)data);
+
+  printf("4. And then close it with vfs_close.\n");
+  printf("Press enter to continue...\n\n");
+  wait_for_enter();
+
+  vfs_close(fd);
+
+  printf(
+      "5. Let's try to read directly from the terminal (/dev/terminal). Since "
+      "it is handled like a file through the VFS.\n");
+  printf("Don't worry if it looks a bit wrong, it is not supposed to be used "
+         "like this!\n");
   printf("Press enter to continue...\n\n");
   wait_for_enter();
 
@@ -61,23 +76,30 @@ void ktask_file_test() {
   int fd2 = vfs_open("/dev/terminal", 0);
   vfs_read(fd2, terminal, 80 * 5);
   // terminal_read(0, terminal, 80 * 5);
-  printf("Reading from terminal: \n%s\n", terminal);
+  printf("Reading from terminal: \n%s\n\n", terminal);
 
-  // Writing to terminal
-  data = "Escribir directo a /dev/terminal es todo un tema viste...\n";
-  int fd3 = vfs_open("/dev/terminal", 0);
-  vfs_write(fd3, data, strlen(data));
+  printf("6. What about WRITING directly to the terminal?? That shouldn't be "
+         "legal...\n");
   printf("Press enter to continue...\n\n");
   wait_for_enter();
+
+  // Writing to terminal
+  data = "Escribir directo a /dev/terminal es todo un tema viste...\n\n";
+  int fd3 = vfs_open("/dev/terminal", 0);
+  vfs_write(fd3, data, strlen(data));
+  vfs_close(fd3);
 
   // Reading from keyboard
   // For this test we need to enable interrupts and load this task into TR
   // This works like a minimal shell :D
-  printf("We will now read directly from the keyboard driver.\n");
-  printf("Beware!! The keyboard will not respond properly to user input!\n");
+  printf("7. We will now read directly from the keyboard driver.\n");
+  printf("Beware!! The keyboard could not respond properly to user input!\n");
   printf("This is because we are \"stealing\" characters from the keyboard's "
          "input buffer.\n");
   printf("Oh well... It's just for show...\n");
+  printf("Press enter to continue...\n\n");
+  wait_for_enter();
+
   int fd4 = vfs_open("/dev/keyboard", 0);
   char *keyb_data = mmu_kmalloc(256);
   char *keyb_char = mmu_kmalloc(1);
@@ -112,10 +134,11 @@ void ktask_file_test() {
       goto end;
     }
 
-    printf("\nEntered line was: %s\n", keyb_data);
+    printf("\nEntered line was: %s\n\n", keyb_data);
   }
 
 end:
+  vfs_close(fd4);
   printf("\nSYSCALL_EXIT()\n");
   mmu_kpffree((vaddr_t)keyb_data);
   mmu_kpffree((vaddr_t)keyb_char);
