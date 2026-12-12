@@ -1,6 +1,7 @@
 # fOS
 
-fOS es un kernel multi-tarea de 32 bits para la arquitectura i386.
+fOS es un kernel monolítico multi-tarea de un solo procesador de 32 bits para la
+arquitectura i386. Utiliza segmentación plana y paginación de 4 KB.
 
 No supone ser un sistema operativo completo, ni ser diseñado de manera especial,
 ni ser el mas performante en alguna métrica en particular. Es un proyecto hobby
@@ -12,31 +13,30 @@ Aires (UBA).
 
 Durante el curso de la materia un trabajo práctico se enfocó en el desarrollo
 de un mini-kernel para la demostración de lo estudiado a lo largo del
-cuatrimestre. A la fecha de entrega, mi parecer es que fue el trabajo práctico
-mas interesante de entre todos los estudios que hice en mi vida. Por lo cual,
-incluso luego de terminada la cursada, continué trabajando en él.
+cuatrimestre. A la fecha de entrega, mi parecer es que fue el mejor trabajo
+práctico que hice de entre todos los estudios en mi vida. Por lo cual, incluso
+luego de terminada la cursada, continué trabajando en él.
 
 ### Las dos patadas iniciales
 
 En el [TP](https://github.com/AyOC-exactas/tp-sp-code-segment) original había dos puntos que "picaban" en el fondo de mi mente.
 
-1. Todas las tareas debían ser un loop infinito lo cual el TP menciona en el
-[punto opcional 16b](https://github.com/AyOC-exactas/tp-sp-code-segment/blob/main/TPSP/tareas.md#tercera-parte-tareas-qu%C3%A9-es-eso) del módulo de tareas. Y esto fue lo primero que decidí mejorar.
+1. Todas las tareas debían ser un loop infinito, lo cual el TP menciona en el
+[punto opcional 16b](https://github.com/AyOC-exactas/tp-sp-code-segment/blob/main/TPSP/tareas.md#tercera-parte-tareas-qu%C3%A9-es-eso) del módulo de tareas. Esto fue lo primero que decidí mejorar.
 2. El módulo de manejo de memoria (MMU) no tenía la capacidad de re-utilizar
 recursos liberados por tareas. En algún momento el kernel **necesariamente**
 fallaría.
 
-En un punto de la cursada logré implementar un MMU capaz de liberar páginas de
-memoria y volver a utilizarlas para los próximos pedidos. Orgulloso, se lo
-mostré a un profesor de la práctica y el sugirió que lo presente como proyecto
-final.
+En un punto de la cursada logré implementar un MMU capaz de re-utilizar páginas
+de memoria liberadas en los próximos pedidos. Orgulloso, se lo mostré a un
+profesor de la práctica y él sugirió que lo presente como proyecto final.
 
-Tomé su sugerencia, ya que seguir aprendiendo desarrollo de kernel me inspiraba.
+Tomé su sugerencia.
 
-Pero distintas situaciones por fuera del marco teórico y técnico demoraron la
-capacidad de entregarlo y ser calificado. Lo que primero pareció un kernel con
-dos o tres mejoras se convirtió en un proyecto de nueve meses en el cual cada
-feature que implementaba me inspiraba a pensar en el siguiente.
+Pero por distintas situaciones fuera del marco teórico y técnico, el tiempo de
+desarrollo se estiró. Lo que primero pareció un kernel con dos o tres mejoras se
+convirtió en un proyecto de seis meses en el cual cada feature que implementaba
+me inspiraba a pensar en el siguiente.
 
 Esto me llevó a desarrollar:
 
@@ -46,9 +46,9 @@ El kernel posee las siguientes características notables:
 
 - Una unidad de tareas (TASKS) capaz de disparar tareas de kernel y de usuario,
 finalizar tareas y limpiar los recursos utilizados.
-- Una unidad de manejo de memoria (MMU) capaz de reutilizar recursos liberados.
 - Una tabla de tareas (a la "process blocks" de linux) que mantiene el estado
 actual de una tarea, utilización de recursos de memoria y archivos abiertos.
+- Una unidad de manejo de memoria (MMU) capaz de reutilizar recursos liberados.
 - Un sistema virtual de archivos (VFS) donde se implementan archivos en memoria
 (RAMFS), sistema de archivos de cinta (USTAR) y diferentes dispositivos como
 el teclado y la pantalla.
@@ -59,8 +59,7 @@ función de "Standard input" y "Standard output".
 - Llamadas de sistema a través de un solo vector de entrada (0x80).
 - Cumple la especificación Multiboot2 para poder ser booteado por bootloaders
 como GRUB.
-- Spinklocks. Que estoy 100% seguro no son utilizados en todos los lugares que
-se debería. ¿O sea, hay bugs? No lo se, pero tampoco lo dudo.
+- Spinklocks. Que no se utilizan en ningún lado por ahora.
 - (WIP) Un módulo lanzador de programas que dado un ejecutable en formato ELF
 es capaz de mapear en memoria el código y disparar una tarea. Sin linkeo
 dinámico, el ejecutable debe encapsular todo su código.
@@ -73,6 +72,7 @@ catedra dividía la pantalla en 4 y utilizaba el stack para enviar los datos de
 caracteres a cada sección de la pantalla. Pero claramente, si la pantalla tiene
 muchos caracters, el stack puede desbordar. Por lo tanto ahora se reserva un
 espacio de memoria del tamaño deseado y se pasa un puntero a los datos.
+- El usuario puede seleccionar tareas de forma Round-Robin con `<Tab>`.
 
 ### Organización de archivos del proyecto
 
@@ -440,7 +440,7 @@ alcance.
 Es una estructura fundamental para el funcionamiento del kernel. Está formada
 por:
 
-- El identificador único.
+- El identificador único de la tarea. Es también la posición en la tabla.
 - El selector de la entrada de GDT.
 - La dirección del directorio de páginas (CR3)
 - El tipo de tarea. (KERNEL o USER).
