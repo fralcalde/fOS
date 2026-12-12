@@ -205,12 +205,12 @@ size_t end_utask(task_id_t task_id) {
   size_t vbitpos = bitmap_search(bmp, true, start, PAGE_SIZE);
   while (vbitpos != BITMAP_BIT_NOT_FOUND) {
     vaddr_t virt = vbitpos * PAGE_SIZE + TASK_DATA_PAGES_START;
-    mmu_pffree(current_task, virt);
+    mmu_pffree(task_id, virt);
     vbitpos = bitmap_search(bmp, true, vbitpos, PAGE_SIZE);
   }
 
   // We still need to free the page used for the vspace bitmap:
-  mmu_pffree(current_task, (vaddr_t)tb->vspace_bitmap);
+  mmu_pffree(task_id, (vaddr_t)tb->vspace_bitmap);
 
   // TODO: Free used kernel memory (stdin, stdout).
 
