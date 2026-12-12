@@ -13,7 +13,7 @@
 #define CMD_ECHO "echo"
 #define CMD_EXIT "exit"
 
-#define GREETING "Welcome to ASH v0.0.1"
+#define GREETING "Welcome to ASH v0.0.3"
 #define GREETING_HELP "Type '" CMD_HELP "'."
 #define PROMPT "$> "
 
