@@ -416,12 +416,6 @@ void mmu_pffree(task_id_t task_id, vaddr_t virt) {
   tb->used_pages -= 1;
 }
 
-// Syscall entries
-void *mmu_malloco(size_t bytes) {
-  size_t needed_pages = bytes / PAGE_SIZE + 1;
-  return mmu_pfalloc(current_task, needed_pages);
-}
-
 void *mmu_kmalloc(size_t bytes) {
   size_t needed_pages = bytes / PAGE_SIZE + 1;
   return (void *)mmu_kpfalloc(needed_pages);

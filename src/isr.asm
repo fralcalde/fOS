@@ -26,13 +26,7 @@ extern page_fault_handler
 ;; Tasks
 extern tasks_tick
 extern tasks_update
-extern tasks_syscall_draw
 extern tasks_input_process
-extern syscall_topo
-
-;; MMU
-extern mmu_malloco
-extern mmu_free
 
 ;; Syscall handler
 extern syscall_handler

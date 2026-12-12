@@ -52,8 +52,7 @@ void *mmu_pfalloc(task_id_t task_id, size_t pages);
 void mmu_kpffree(vaddr_t virt);
 void mmu_pffree(task_id_t task_id, vaddr_t virt);
 
-// Malloco / free
-void *mmu_malloco(size_t bytes);
+// malloc / free
 void *mmu_kmalloc(size_t bytes);
 void mmu_free(vaddr_t virt);
 

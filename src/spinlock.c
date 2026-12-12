@@ -1,5 +1,12 @@
 #include "spinlock.h"
 
+/** Spinlocks.
+ * References:
+ * - https://gcc.gnu.org/onlinedocs/gcc/_005f_005fatomic-Builtins.html
+ *
+ *
+ */
+
 void acquire(spinlock_t *lock) {
   // The next code would be the equivalent
   // while (lock->locked) {}
