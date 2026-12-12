@@ -156,7 +156,7 @@ size_t create_user_task(vaddr_t entry) {
   tb->state = TASK_PAUSED;
   tb->entry = entry;
   tb->vspace_bitmap = (byte *)vspace_bitmap;
-  tb->used_pages = 2; // TODO:Check how much memory we use at task creation.
+  tb->used_pages = 5; // TODO:Check how much memory we use at task creation.
 
   task_init_fds(task_id);
 
@@ -264,12 +264,16 @@ void tasks_screen_update(void) {
 
   // Clock
   uint32_t ticks = ENVIRONMENT->tick_count;
-  print("Ticks:", 0, VIDEO_FILS - 1, C_FG_WHITE | C_BG_RED);
-  print_dec(ticks, 10, 8, VIDEO_FILS - 1, C_FG_WHITE | C_BG_RED);
+  print("Ticks: ", 0, VIDEO_FILS - 1, C_FG_WHITE | C_BG_RED);
+  print_dec(ticks, 10, 7, VIDEO_FILS - 1, C_FG_WHITE | C_BG_RED);
 
   // Selected task
   print("Selected task: ", 20, VIDEO_FILS - 1, C_FG_WHITE | C_BG_RED);
   print_dec(selected_task, 2, 35, VIDEO_FILS - 1, C_FG_WHITE | C_BG_RED);
+
+  // Used pages
+  print("Pages: ", 40, VIDEO_FILS - 1, C_FG_WHITE | C_BG_RED);
+  print_dec(sel_tb->used_pages, 2, 47, VIDEO_FILS - 1, C_FG_WHITE | C_BG_RED);
 
   switch (sel_tb->state) {
   case TASK_SLOT_FREE: /* Tarea 1A */
