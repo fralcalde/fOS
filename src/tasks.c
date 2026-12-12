@@ -87,7 +87,7 @@ void task_init_fds(size_t task_id) {
   task_block_t *tb = &task_blocks[task_id];
 
   // Set all open fds to -1
-  memset(tb->open_fds, -1, TASKS_MAX_OPEN_FILES);
+  memset(tb->open_fds, -1, TASKS_MAX_OPEN_FILES * sizeof(int));
   // Reserve memory for each file's path.
   char *task_path = mmu_kmalloc(VFS_PATH_LENGTH);
 
@@ -307,6 +307,7 @@ int task_add_open_fd(size_t task_id, int vfs_fd) {
     if (fd == -1) {
       tb->open_fds[i] = vfs_fd;
       task_fd = i;
+      break;
     }
   }
 
