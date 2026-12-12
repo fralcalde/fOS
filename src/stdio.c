@@ -485,7 +485,8 @@ int vprintf(const char *format, va_list list) {
   int chars = 0;
   char intStrBuffer[256] = {0};
   int current_task = tasks_get_current_task();
-  int stdout_fd = task_blocks[current_task].open_fds[STDOUT_FILENO];
+  task_block_t *tb = get_task_block(current_task);
+  int stdout_fd = tb->open_fds[STDOUT_FILENO];
 
   for (int i = 0; format[i]; ++i) {
 

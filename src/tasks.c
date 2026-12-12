@@ -23,6 +23,12 @@
 #include "types.h"
 #include "vfs.h"
 
+// Physical address of the task block table
+static task_block_t *task_blocks = (task_block_t *)TASK_BLOCKS_PAGE;
+
+// We can select tasks to see their execution by pressing <Tab>.
+static unused task_id_t selected_task = 0;
+
 void tasks_init(void) {
   // Creamos las tareas
   size_t task_id = 0;
@@ -339,6 +345,10 @@ void tasks_input_process(uint8_t scancode) {
 
   // Keyboard update internal buffer
   kb_process_scancode(scancode);
+}
+
+task_block_t *get_task_block(task_id_t task_id) {
+  return &task_blocks[task_id];
 }
 
 uint32_t get_task_cr3(size_t task_id) { return tss_tasks[task_id].cr3; }

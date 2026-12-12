@@ -33,7 +33,8 @@ void sched_init(void) { sched_status = 0; }
 void sched_disable_task(size_t task_id) {
   kassert(task_id >= 0 && task_id < MAX_TASKS,
           "sched_disable_task: Invalid task_id");
-  task_blocks[task_id].state = TASK_PAUSED;
+  task_block_t *tb = get_task_block(task_id);
+  tb->state = TASK_PAUSED;
 }
 
 /**
@@ -44,7 +45,8 @@ void sched_disable_task(size_t task_id) {
 void sched_enable_task(size_t task_id) {
   kassert(task_id >= 0 && task_id < MAX_TASKS,
           "sched_enable_task: Invalid task_id");
-  task_blocks[task_id].state = TASK_RUNNABLE;
+  task_block_t *tb = get_task_block(task_id);
+  tb->state = TASK_RUNNABLE;
 }
 
 /**
@@ -54,15 +56,17 @@ void sched_enable_task(size_t task_id) {
  * @return uint16_t el selector de segmento de la tarea a saltar
  */
 uint16_t sched_next_task(void) {
+  // Pointer to the first task in the table.
+  task_block_t *tb = get_task_block(0);
   if (sched_status != 0) {
-    return task_blocks[current_task].selector;
+    return (tb + current_task)->selector;
   }
 
   // Buscamos la próxima tarea viva (comenzando en la actual)
   size_t i;
   for (i = (current_task + 1); (i % MAX_TASKS) != current_task; i++) {
     // Si esta tarea está disponible la ejecutamos
-    if (task_blocks[i % MAX_TASKS].state == TASK_RUNNABLE) {
+    if ((tb + i % MAX_TASKS)->state == TASK_RUNNABLE) {
       break;
     }
   }
@@ -71,9 +75,9 @@ uint16_t sched_next_task(void) {
   i = i % MAX_TASKS;
 
   // Si la tarea que encontramos es ejecutable entonces vamos a correrla.
-  if (task_blocks[i].state == TASK_RUNNABLE) {
+  if ((tb + i)->state == TASK_RUNNABLE) {
     current_task = i;
-    return task_blocks[i].selector;
+    return (tb + i)->selector;
   }
 
   // En el peor de los casos no hay ninguna tarea viva. Usemos la idle como
@@ -84,5 +88,6 @@ uint16_t sched_next_task(void) {
 void sched_deschedule(size_t task_id) {
   kassert(task_id >= 0 && task_id < MAX_TASKS,
           "sched_deschedule: Invalid task_id");
-  task_blocks[task_id].state = TASK_SLOT_FREE;
+  task_block_t *tb = get_task_block(task_id);
+  tb->state = TASK_SLOT_FREE;
 }

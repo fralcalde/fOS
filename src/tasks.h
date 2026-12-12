@@ -31,17 +31,11 @@ typedef struct task_block_t {
   uint32_t cr3;        // Task page directory address
   task_type_t type;    // Task type (KERNEL | USER)
   task_state_t state;  // Should the scheduler run this task?
-  vaddr_t entry;       // Code entry address
-  byte *vspace_bitmap; // Page frame management bitmap
+  vaddr_t entry;       // Virtual address of the code entry
+  byte *vspace_bitmap; // Physical addres of the page frame management bitmap
   size_t used_pages;   // Amount of used pages
   int open_fds[TASKS_MAX_OPEN_FILES];
 } task_block_t;
-
-// Physical address of the task block table
-static task_block_t *task_blocks = (task_block_t *)TASK_BLOCKS_PAGE;
-
-// We can select tasks to see their execution by pressing <Tab>.
-static unused task_id_t selected_task = 0;
 
 // Kernel initialization functions
 void tasks_init(void);
@@ -71,6 +65,7 @@ void task_remove_open_fd(size_t task_id, int task_fd);
 // Keyboard interrupt handler
 void tasks_input_process(uint8_t scancode);
 
+task_block_t *get_task_block(task_id_t);
 uint32_t get_task_cr3(size_t task_id);
 void select_task(size_t task_id);
 void tasks_tick(void);

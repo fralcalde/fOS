@@ -369,7 +369,7 @@ void mmu_upffree(paddr_t phy) {
  * @return the virtual address of the first page.
  */
 void *mmu_pfalloc(task_id_t task_id, size_t pages) {
-  task_block_t *tb = &task_blocks[task_id];
+  task_block_t *tb = get_task_block(task_id);
   size_t cr3 = tb->cr3;
   byte *task_bitmap = tb->vspace_bitmap;
 
@@ -404,7 +404,7 @@ void *mmu_pfalloc(task_id_t task_id, size_t pages) {
  */
 void mmu_pffree(task_id_t task_id, vaddr_t virt) {
   kassert(virt % PAGE_SIZE == 0, "vaddr is not a page frame address.");
-  task_block_t *tb = &task_blocks[task_id];
+  task_block_t *tb = get_task_block(task_id);
   uint32_t cr3 = tb->cr3;
   byte *task_bitmap = tb->vspace_bitmap;
   uint32_t pd_index = VIRT_PAGE_DIR(virt);
