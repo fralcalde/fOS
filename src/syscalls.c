@@ -77,7 +77,7 @@ long syscall_handler(long sysc_nr, long arg1, long arg2, long arg3, long arg4,
     size_t close_fd = (size_t)arg1;
     size_t close_vfs_fd = task_get_vfs_fd(current_task, close_fd);
     task_remove_open_fd(current_task, close_fd);
-    __res = (long)vfs_close(close_fd);
+    __res = (long)vfs_close(close_vfs_fd);
     break;
 
   /** syscall stat
