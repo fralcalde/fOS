@@ -240,9 +240,15 @@ void tasks_update(void) {
 
 void tasks_gather_input(void) {
   task_block_t *sel_tb = &task_blocks[selected_task];
+
+  if (sel_tb->state == TASK_SLOT_FREE) {
+    return;
+  }
+
   // Gather input
   char input = '\0';
-  int read_bytes = keyboard_read(0, &input, 1);
+  size_t keyboard_fd = vfs_keyboard_fd();
+  int read_bytes = vfs_read(keyboard_fd, &input, 1);
 
   // Pass input
   vfs_write(sel_tb->open_fds[STDIN_FILENO], &input, read_bytes);
@@ -341,10 +347,14 @@ void tasks_input_process(uint8_t scancode) {
     sel_tb = &task_blocks[selected_task];
     terminal_clear();
 
-    // FIXME: Probably impacting performance when the stdout grows too much.
-    // We just need to read enough to fill the screen with the last output.
-    // But right now we read the WHOOOLE thing.
-    vfs_lseek(sel_tb->open_fds[STDOUT_FILENO], 0, SEEK_SET);
+    if (sel_tb->state != TASK_SLOT_FREE) {
+      // FIXME: Probably impacting performance when the stdout grows too much.
+      // We just need to read enough to fill the screen with the last output.
+      // But right now we read the WHOOOLE thing.
+      size_t stdoutfd = sel_tb->open_fds[STDOUT_FILENO];
+      vfs_lseek(stdoutfd, 0, SEEK_SET);
+    }
+
     return;
   }
 

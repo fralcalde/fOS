@@ -136,4 +136,9 @@ int vfs_lseek(size_t vfs_fd_id, int offset, int whence); // long seek
 void vfs_stat(const char *path, stat_t *statbuf);        // stat
 void vfs_fstat(size_t vfs_fd_id, stat_t *statbuf);       // fstat
 
+// Tasks module use this to get keyboard input without opening files every clock
+// frame.
+size_t vfs_keyboard_fd(void);
+size_t vfs_terminal_fd(void);
+
 #endif // !__VFS_H

@@ -11,7 +11,7 @@
 void wait_for_enter() {
   char *input = mmu_kmalloc(1);
   while (*input != '\n') {
-    vfs_read(STDIN_FILENO, input, 1);
+    syscall_read(STDIN_FILENO, input, 1);
   }
   memset(input, '\0', 1);
   mmu_kpffree((vaddr_t)input);
@@ -93,9 +93,10 @@ void ktask_file_test() {
   // For this test we need to enable interrupts and load this task into TR
   // This works like a minimal shell :D
   printf("7. We will now read directly from the keyboard driver.\n");
-  printf("Beware!! The keyboard could not respond properly to user input!\n");
+  printf(
+      "Beware!! The keyboard probably won't respond properly to user input!\n");
   printf("This is because we are \"stealing\" characters from the keyboard's "
-         "input buffer.\n");
+         "input buffer at the same time as the kernel tries to read them.\n");
   printf("Oh well... It's just for show...\n");
   printf("Press enter to continue...\n\n");
   wait_for_enter();

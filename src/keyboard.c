@@ -336,3 +336,8 @@ size_t keyboard_write(int fd_ignored, const void *buf, size_t nbytes) {
   kassert(false, "Keyboard: Why are we writing to the keyboard?");
   return -1;
 }
+
+size_t keyboard_lseek(int fd_ignored, int offset, int whence) {
+  kassert(false, "Keyboard: WHAT? LSEEK ON THE KEYBOARD?");
+  return -1;
+}

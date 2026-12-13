@@ -314,5 +314,6 @@ int keyboard_open(const char *path_ignored, int flags, ...);
 int keyboard_close(int fd_ignored);
 size_t keyboard_read(int fd_ignored, void *buf, size_t nbytes);
 size_t keyboard_write(int fd_ignored, const void *buf, size_t nbytes);
+size_t keyboard_lseek(int fd_ignored, int offset, int whence);
 
 #endif // !__KEYBOARD_H

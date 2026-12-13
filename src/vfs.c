@@ -10,6 +10,9 @@
 
 #define SEPARATOR '/'
 
+static size_t keyboard_fd = 0;
+static size_t terminal_fd = 0;
+
 mountpoint_t *mountpoints;
 file_descriptor_t vfs_open_files[MAX_OPENED_FILES];
 
@@ -26,6 +29,9 @@ void vfs_init() {
   vfs_mount("ignored", MP_INITRAMDISK_PATH, MP_INITRAMDISK_FSTYPE);
   // Initialize all vfs file_descriptors.
   memset(vfs_open_files, 0, MAX_OPENED_FILES * sizeof(file_descriptor_t));
+
+  keyboard_fd = vfs_open(MP_KEYB_PATH, O_RDONLY);
+  terminal_fd = vfs_open(MP_TERMINAL_PATH, O_RDONLY);
 }
 
 int vfs_mount(char *device, char *target, char *fs_type) {
@@ -71,7 +77,7 @@ int vfs_mount(char *device, char *target, char *fs_type) {
     mountpoints[i].operations->read = &keyboard_read;
     mountpoints[i].operations->write = &keyboard_write;
     mountpoints[i].operations->close = &keyboard_close;
-    mountpoints[i].operations->lseek = NULL;
+    mountpoints[i].operations->lseek = &keyboard_lseek;
   }
 
   if (strcmp(fs_type, "terminal") == 0) {
@@ -235,3 +241,7 @@ void vfs_fstat(size_t vfs_fd_id, stat_t *statbuf) {
   int specific_fd = fd->fs_file_id;
   fd->mountpoint->operations->fstat(specific_fd, statbuf);
 }
+
+size_t vfs_keyboard_fd() { return keyboard_fd; }
+
+size_t vfs_terminal_fd() { return terminal_fd; }
