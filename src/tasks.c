@@ -265,7 +265,8 @@ void tasks_screen_update(void) {
     int stdout_fd = sel_tb->open_fds[STDOUT_FILENO];
     char data[32] = {'\0'};
     int bytes_read = vfs_read(stdout_fd, data, 32);
-    terminal_write(data, bytes_read);
+    int term_fd = vfs_terminal_fd();
+    vfs_write(term_fd, data, bytes_read);
   }
 
   // Clock
