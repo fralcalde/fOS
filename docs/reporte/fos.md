@@ -1,5 +1,13 @@
 # fOS
 
+## Contenidos
+
+TODO: neovim code action create table of contents
+
+---
+
+## Introducción general
+
 fOS es un kernel monolítico multi-tarea de un solo procesador de 32 bits para la
 arquitectura i386. Utiliza segmentación plana y paginación de 4 KB.
 
@@ -8,8 +16,6 @@ ni ser el mas performante en alguna métrica en particular. Es un proyecto hobby
 inspirado por la materia "Arquitectura y Organización del Computador II"
 (AyOC2) de la carrera "Ciencias de la Computación" en la Universidad de Buenos
 Aires (UBA).
-
-## Introducción general
 
 Durante el curso de la materia un trabajo práctico se enfocó en el desarrollo
 de un mini-kernel para la demostración de lo estudiado a lo largo del
@@ -27,8 +33,8 @@ En el [TP](https://github.com/AyOC-exactas/tp-sp-code-segment) original había d
 recursos liberados por tareas. En algún momento el kernel **necesariamente**
 fallaría.
 
-En un punto de la cursada logré implementar un MMU capaz de re-utilizar páginas
-de memoria liberadas en los próximos pedidos. Orgulloso, se lo mostré a un
+Durante la cursada logré implementar un MMU capaz de re-utilizar páginas de
+memoria liberadas en los próximos pedidos. Orgulloso, se lo mostré a un
 profesor de la práctica y él sugirió que lo presente como proyecto final.
 
 Tomé su sugerencia.
@@ -462,6 +468,12 @@ Entre ellos destaco:
 > the operating system to do this makes creation of OS images much more
 > difficult.
 
+Lo malo de esta decisión es que pasó la implementación de booteo, que es gran
+parte de la materia, a un programa que no desarrollé yo mismo (GRUB). De todos
+modos, el trabajo práctico lo aprobé. Eso demuestra que lo supe hacer en el
+momento de la calificación y ahora lo que deseo es extender mi kernel para
+aprender mas allá del alcance de la materia.
+
 ---
 
 ### Unidad de tareas (TASKS) y Scheduler
@@ -736,6 +748,20 @@ menos recursos. Por ejemplo, no se utiliza un bitmap para direcciones
 virtuales.
 
 #### Decisiones de diseño
+
+Originalmente el kernel de AyOC2 corría y mostraba cuatro tareas en simultaneo.
+Dividiendo la pantalla en una grilla, todas las tareas recibían entrada de
+usuario en simultaneo.
+
+Lo que yo envisionaba es:
+
+- Seleccionar que tarea se muestra por pantalla.
+- Solo la tarea seleccionada recibe entrada de usuario.
+- Las tareas deben poder finalizar y liberar los recursos utilizados.
+- Cada tarea debe tener un archivo de entrada y salida. O sea, standard input
+y standard output.
+
+TODO: Seguir por aca... Me voy a jugar un deadlock...
 
 ---
 
