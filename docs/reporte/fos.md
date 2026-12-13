@@ -40,7 +40,7 @@ me inspiraba a pensar en el siguiente.
 
 Esto me llevó a desarrollar:
 
-## Features
+### Features
 
 El kernel posee las siguientes características notables:
 
@@ -171,6 +171,8 @@ cátedra.
 #### `src/utasks`
 
 Tareas de usuario y su "librería estandar de C" en `src/utasks/lib`.
+
+---
 
 ## Introducción teórica
 
@@ -370,7 +372,7 @@ void cmain() {
 }
 ```
 
-#### Grafico 2: Secuencia de booteo
+##### Grafico 2: Secuencia de booteo
 
 ```mermaid
 ---
@@ -424,6 +426,44 @@ _Referencias:_
 - _[boot.S](https://www.gnu.org/software/grub/manual/multiboot2/multiboot.html#boot_002eS)_
 - _[kernel.c](https://www.gnu.org/software/grub/manual/multiboot2/multiboot.html#kernel_002ec)_
 
+#### Decisiones de diseño
+
+Lo importante para mi en el caso del bootloader eran dos puntos:
+
+1. Que eventualmente mi kernel booteara en hardware real.
+2. Poder introducir archivos estáticos que el kernel pudiera utilizar en su
+sistema de archivos.
+
+Para el punto 1, el problema era que el kernel de AyOC2 utilizaba la lectora de
+diskette para bootear en QEMU. Y si bien eso es viable en hardware real, en la
+práctica yo no tengo una lectora de diskettes.
+
+Por lo tanto se tomo la decisión de seguir la especificación Multiboot2 para
+lograr bootearlo desde un USB con GRUB. Y esto además soluciona el punto 2 ya
+que se puede incluir modulos de booteo.
+
+La especificación posee una sección de [motivaciones](https://www.gnu.org/software/grub/manual/multiboot2/multiboot.html#Motivation) con buenos puntos.
+Entre ellos destaco:
+
+> 1.6 How to make OS development easier
+>
+> OS images should be easy to generate. Ideally, an OS image should simply be
+> an ordinary 32-bit executable file in whatever file format the operating
+> system normally uses. It should be possible to nm or disassemble OS images
+> just like normal executables. Specialized tools should not be required to
+> create OS images in a special file format. If this means shifting some work
+> from the operating system to a boot loader, that is probably appropriate,
+> because all the memory consumed by the boot loader will typically be made
+> available again after the boot process is created, whereas every bit of code
+> in the OS image typically has to remain in memory forever. The operating
+> system should not have to worry about getting into 32-bit mode initially,
+> because mode switching code generally needs to be in the boot loader anyway
+> in order to load operating system data above the 1MB boundary, and forcing
+> the operating system to do this makes creation of OS images much more
+> difficult.
+
+---
+
 ### Unidad de tareas (TASKS) y Scheduler
 
 La unidad de tareas toma la función de creación y destrucción de tareas, de
@@ -435,10 +475,9 @@ En el caso de fOS el scheduler puede ser considerado parte del modulo de
 tareas por su dependencia directa con las estructuras de datos y su pequeño
 alcance.
 
-#### struct `task_block_t`
+La estructura de datos fundamental es el **task block**, detallada a continuación:
 
-Es una estructura fundamental para el funcionamiento del kernel. Está formada
-por:
+#### struct `task_block_t`
 
 - El identificador único de la tarea. Es también la posición en la tabla.
 - El selector de la entrada de GDT.
@@ -450,9 +489,278 @@ por:
 - La cantidad de páginas de memoria utilizadas.
 - La lista de archivos abiertos.
 
+```C
+typedef struct task_block_t {
+  task_id_t id;        // task_id.
+  int16_t selector;    // Task gdt selector
+  uint32_t cr3;        // Task page directory address
+  task_type_t type;    // Task type (KERNEL | USER)
+  task_state_t state;  // Should the scheduler run this task?
+  vaddr_t entry;       // Virtual address of the code entry
+  byte *vspace_bitmap; // Physical addres of the page frame management bitmap
+  size_t used_pages;   // Amount of used pages
+  int open_fds[TASKS_MAX_OPEN_FILES];
+} task_block_t;
+```
+
+#### Creación de tarea de usuario
+
+Para lanzar una tarea de usuario se utiliza la función `create_user_task` con
+la dirección virtual del comienzo del código como parámetro. La función
+realiza los siguientes pasos:
+
+1. Se buscan entradas de GDT y task block libres.
+2. Se inicializa una page directory donde se mapea el kernel.
+3. Se inicializa el bitmap de direcciones virtuales de memoria.
+4. Se inicializa el stack de usuario.
+5. Se crea una entrada de TSS con el CR3 y la dirección virtual de comienzo del
+código.
+6. Se completa el task block con la información de la nueva tarea.
+7. Se inicializa los archivos por defecto, standard input y standard output.
+
+Y se retorna el identificador de la tarea.
+
+##### Función `create_user_task`
+
+```C
+size_t create_user_task(vaddr_t entry) {
+  size_t gdt_id = tasks_get_free_gdt_id();
+  size_t task_id = tasks_get_free_task_id();
+  task_block_t *tb = task_blocks + task_id;
+
+  uint32_t cr3 = mmu_init_task_dir();
+  mmu_map_kernel(cr3);
+  paddr_t vspace_bitmap = (paddr_t)mmu_kpfalloc(1);
+  mmu_map_vspace_bitmap(cr3, (paddr_t)vspace_bitmap);
+  paddr_t user_stack = (paddr_t)mmu_kpfalloc(1);
+  mmu_map_user_stack(cr3, user_stack);
+
+  tss_tasks[task_id] = tss_create_user_task(cr3, entry);
+  gdt[gdt_id] = tss_gdt_entry_for_task(&tss_tasks[task_id]);
+
+  // Task block
+  tb->id = task_id;
+  tb->selector = gdt_id << 3;
+  tb->cr3 = cr3;
+  tb->type = TASK_USER;
+  tb->state = TASK_PAUSED;
+  tb->entry = entry;
+  tb->vspace_bitmap = (byte *)vspace_bitmap;
+  tb->used_pages = 5; // TODO:Check how much memory we use at task creation.
+
+  task_init_fds(task_id);
+
+  return task_id;
+}
+```
+
+Una vez creada la tarea, se la debe habilitar en el scheduler con
+`sched_enable_task(size_t task_id)`.
+
+#### Bucle de ejecución
+
+El Scheduler ordena las tareas de manera Round-Robin sin prioridades. Cada vez
+que ocurre una interrupción de reloj se busca la siguiente tarea disponible en
+la tabla de task blocks (O sea, su estado es `TASK_RUNNABLE`) y se ejecuta el
+`jmp far` al selector de la nueva tarea.
+
+Por la naturaleza ciclica de de la ejecución, la nueva tarea necesariamente
+tiene el instruction pointer (eip) del procesador en la siguiente instrucción
+de la función de interrupción de reloj (`_isr32`).
+
+##### Función `_isr32`
+
+```asm
+;; Rutina de atención del RELOJ
+;; --------------------------------------------------------------------------
+global _isr32
+_isr32:
+    pushad
+    ; 1. Le decimos al PIC que vamos a atender la interrupción
+    call pic_finish1
+    call next_clock
+    ; 2. Realizamos el cambio de tareas en caso de ser necesario
+    call sched_next_task
+    cmp ax, 0
+    je .fin
+
+    str bx
+    cmp ax, bx
+    je .fin
+
+    mov word [sched_task_selector], ax
+    jmp far [sched_task_offset]
+
+    ;; Todas las tareas continuan su ejecución desde este punto
+    .fin:
+    ; 3. Actualizamos las estructuras compartidas ante el tick del reloj
+    call tasks_tick
+    ; 4. Ejecutamos el ciclo de la tarea
+    call tasks_update
+    popad
+    iret
+```
+
+Antes de volver al código de la tarea con `iret`, se ejecuta `tasks_update`.
+Esta función se encarga de enviar el input de usuario a el standard input de
+la tarea y de actualizar la pantalla con el standard output.
+
+##### Función `tasks_update`
+
+```C
+void tasks_update(void) {
+  tasks_gather_input();
+  tasks_screen_update();
+}
+```
+
+##### Función `tasks_gather_input`
+
+```C
+void tasks_gather_input(void) {
+  task_block_t *sel_tb = &task_blocks[selected_task];
+
+  if (sel_tb->state == TASK_SLOT_FREE) {
+    return;
+  }
+
+  // Gather input
+  char input = '\0';
+  size_t keyboard_fd = vfs_keyboard_fd();
+  int read_bytes = vfs_read(keyboard_fd, &input, 1);
+
+  // Pass input
+  vfs_write(sel_tb->open_fds[STDIN_FILENO], &input, read_bytes);
+}
+```
+
+##### Función `tasks_screen_update`
+
+```C
+void tasks_screen_update(void) {
+  // Read standard output from the selected task
+  task_block_t *sel_tb = &task_blocks[selected_task];
+
+  if (sel_tb->state != TASK_SLOT_FREE) {
+    int stdout_fd = sel_tb->open_fds[STDOUT_FILENO];
+    char data[32] = {'\0'};
+    int bytes_read = vfs_read(stdout_fd, data, 32);
+    int term_fd = vfs_terminal_fd();
+    vfs_write(term_fd, data, bytes_read);
+  }
+
+  // Show other things on the screen
+  :
+  :
+}
+```
+
+Y se ejecuta el código de la tarea hasta la próxima interrupción de reloj.
+
+##### Grafico 3: Ciclo de tareas y Scheduler
+
+```mermaid
+---
+config:
+  title: Ciclo de tareas y Scheduler
+---
+flowchart LR
+  task_code -- clock_interrupt --> sched_next_task
+  tasks_update_screen --> task_code
+  next_task_selector --> tasks_gather_input
+
+  subgraph _isr32
+    sched_next_task -- jump far --> next_task_selector
+  end
+
+  subgraph tasks_update
+  tasks_gather_input --> tasks_update_screen
+  end
+```
+
+#### Destrucción de tareas
+
+Cuando se desea destruir una tarea de usuario se ejecutan los siguientes pasos:
+
+1. Se liberan todas las páginas de usuario utilizadas. Para eso se utiliza el
+bitmap de direcciones virtuales de página y se liberan una a una.
+2. (TODO) Se liberan todas las páginas utilizadas por el kernel para esta
+tarea, como para standard input y standard output.
+3. Se libera la página de kernel utilizada para el bitmap de direcciones
+virtuales de páginas.
+4. Se limpia el bit `Present` de la GDT.
+5. Se marca el task block como `TASK_SLOT_FREE`.
+
+##### Función `end_utask`
+
+```C
+size_t end_utask(task_id_t task_id) {
+  size_t gdt_id;
+  task_block_t *tb = &task_blocks[task_id];
+
+  // --- Free all used memory
+  // mmu_free_all(tb->vspace_bitmap);
+  byte *bmp = tb->vspace_bitmap;
+  // The first page is the vspace bitmap, if we unmap it, then we can't read
+  // from it anymore...
+  // So we start at the second page:
+  size_t start = 1;
+  size_t vbitpos = bitmap_search(bmp, true, start, PAGE_SIZE);
+  while (vbitpos != BITMAP_BIT_NOT_FOUND) {
+    vaddr_t virt = vbitpos * PAGE_SIZE + TASK_DATA_PAGES_START;
+    mmu_pffree(task_id, virt);
+    vbitpos = bitmap_search(bmp, true, vbitpos, PAGE_SIZE);
+  }
+
+  // TODO: Free used kernel memory (stdin, stdout).
+
+  // We still need to free the kernel page used for the vspace bitmap:
+  mmu_kpffree((paddr_t)tb->vspace_bitmap);
+
+  // --- Freed all used memory
+
+  // Unset this task's gdt entry 'Present' bit.
+  gdt_id = tb->selector >> 3;
+  gdt[gdt_id].p = 0;
+
+  // Unschedule task
+  tb->state = TASK_SLOT_FREE;
+
+  // wait a sec..
+  return 0;
+}
+```
+
+Para las tareas de kernel, todos los procesos son similares, pero se utilizan
+menos recursos. Por ejemplo, no se utiliza un bitmap para direcciones
+virtuales.
+
+#### Decisiones de diseño
+
+---
 
 ### Unidad de manejo de memoria (MMU)
 
+#### Decisiones de diseño
+
+---
+
 ### Syscalls
 
+---
+
 ### Sistema virtual de archivos (VFS)
+
+---
+
+## Setup experimental
+
+---
+
+## Resultados
+
+---
+
+## ¿Como empezar?
+
+---
