@@ -8,11 +8,11 @@ TODO: neovim code action create table of contents
 
 ## Introducción general
 
-fOS es un kernel monolítico multi-tarea de un solo procesador de 32 bits para la
+fOS es un kernel monolítico multitarea de un solo procesador de 32 bits para la
 arquitectura i386. Utiliza segmentación plana y paginación de 4 KB.
 
 No supone ser un sistema operativo completo, ni ser diseñado de manera especial,
-ni ser el mas performante en alguna métrica en particular. Es un proyecto hobby
+ni ser el más performante en alguna métrica en particular. Es un proyecto hobby
 inspirado por la materia "Arquitectura y Organización del Computador II"
 (AyOC2) de la carrera "Ciencias de la Computación" en la Universidad de Buenos
 Aires (UBA).
@@ -29,11 +29,11 @@ En el [TP](https://github.com/AyOC-exactas/tp-sp-code-segment) original había d
 
 1. Todas las tareas debían ser un loop infinito, lo cual el TP menciona en el
 [punto opcional 16b](https://github.com/AyOC-exactas/tp-sp-code-segment/blob/main/TPSP/tareas.md#tercera-parte-tareas-qu%C3%A9-es-eso) del módulo de tareas. Esto fue lo primero que decidí mejorar.
-2. El módulo de manejo de memoria (MMU) no tenía la capacidad de re-utilizar
+2. El módulo de manejo de memoria (MMU) no tenía la capacidad de reutilizar
 recursos liberados por tareas. En algún momento el kernel **necesariamente**
 fallaría.
 
-Durante la cursada logré implementar un MMU capaz de re-utilizar páginas de
+Durante la cursada logré implementar una MMU capaz de reutilizar páginas de
 memoria liberadas en los próximos pedidos. Orgulloso, se lo mostré a un
 profesor de la práctica y él sugirió que lo presente como proyecto final.
 
@@ -60,12 +60,12 @@ actual de una tarea, utilización de recursos de memoria y archivos abiertos.
 el teclado y la pantalla.
 - El VFS permite inicializar las tareas con archivos ya abiertos que cumplen la
 función de "Standard input" y "Standard output".
-- Una re-implementación del controlador de teclado.
-- Una re-implementación del controlador de pantalla.
+- Una reimplementación del controlador de teclado.
+- Una reimplementación del controlador de pantalla.
 - Llamadas de sistema a través de un solo vector de entrada (0x80).
 - Cumple la especificación Multiboot2 para poder ser booteado por bootloaders
 como GRUB.
-- Spinklocks. Que no se utilizan en ningún lado por ahora.
+- Spinlocks. Que no se utilizan en ningún lado por ahora.
 - (WIP) Un módulo lanzador de programas que dado un ejecutable en formato ELF
 es capaz de mapear en memoria el código y disparar una tarea. Sin linkeo
 dinámico, el ejecutable debe encapsular todo su código.
@@ -74,15 +74,15 @@ dinámico, el ejecutable debe encapsular todo su código.
 ### Otras mejoras o cambios respecto al kernel de AyOC2
 
 - Las tareas ahora utilizan toda la pantalla. Originalmente el kernel de la
-catedra dividía la pantalla en 4 y utilizaba el stack para enviar los datos de
+cátedra dividía la pantalla en 4 y utilizaba el stack para enviar los datos de
 caracteres a cada sección de la pantalla. Pero claramente, si la pantalla tiene
-muchos caracters, el stack puede desbordar. Por lo tanto ahora se reserva un
+muchos caracteres, el stack puede desbordar. Por lo tanto ahora se reserva un
 espacio de memoria del tamaño deseado y se pasa un puntero a los datos.
 - El usuario puede seleccionar tareas de forma Round-Robin con `<Tab>`.
 
 ### Organización de archivos del proyecto
 
-#### Grafico 1: Arbol de directorios
+##### Gráfico 1: Árbol de directorios
 
 ```bash
 $ tree -L 2
@@ -171,7 +171,7 @@ una tarea de usuario de alguna forma específica.
 > Este directorio no cumple ningún propósito en el proyecto mas que haber sido
 > referencias para ayudarme durante el desarrollo.
 
-Tareas originales desarrolladas, por la cátedra o por mi, para el kernel de la
+Tareas originales desarrolladas, por la cátedra o por mí, para el kernel de la
 cátedra.
 
 #### `src/utasks`
@@ -211,7 +211,7 @@ especificación define
 >‘0’ means 32-bit (protected) mode of i386. ...
 
 Estos valores se encuentran definidos en el archivo
-`src/booloader/multiboot2/multiboot2.h` y su inicialización se encuentra en
+`src/bootloader/multiboot2/multiboot2.h` y su inicialización se encuentra en
 `src/bootloader/multiboot2/boot.S`, en la etiqueta `multiboot_header`.
 
 `src/bootloader/multiboot2/boot.S`:
@@ -247,7 +247,7 @@ SECTIONS {
 
 ```
 
-El primer tag definido es el **adress tag** que define, entre otras cosas,
+El primer tag definido es el **address tag** que define, entre otras cosas,
 donde comienza el segmento de texto. Y el campo `load_addr` apunta al offset de
 la etiqueta `_start`.
 
@@ -378,7 +378,7 @@ void cmain() {
 }
 ```
 
-##### Grafico 2: Secuencia de booteo
+##### Gráfico 2: Secuencia de booteo
 
 ```mermaid
 ---
@@ -434,7 +434,7 @@ _Referencias:_
 
 #### Decisiones de diseño
 
-Lo importante para mi en el caso del bootloader eran dos puntos:
+Lo importante para mí en el caso del bootloader eran dos puntos:
 
 1. Que eventualmente mi kernel booteara en hardware real.
 2. Poder introducir archivos estáticos que el kernel pudiera utilizar en su
@@ -444,7 +444,7 @@ Para el punto 1, el problema era que el kernel de AyOC2 utilizaba la lectora de
 diskette para bootear en QEMU. Y si bien eso es viable en hardware real, en la
 práctica yo no tengo una lectora de diskettes.
 
-Por lo tanto se tomo la decisión de seguir la especificación Multiboot2 para
+Por lo tanto se tomó la decisión de seguir la especificación Multiboot2 para
 lograr bootearlo desde un USB con GRUB. Y esto además soluciona el punto 2 ya
 que se puede incluir modulos de booteo.
 
@@ -509,7 +509,7 @@ typedef struct task_block_t {
   task_type_t type;    // Task type (KERNEL | USER)
   task_state_t state;  // Should the scheduler run this task?
   vaddr_t entry;       // Virtual address of the code entry
-  byte *vspace_bitmap; // Physical addres of the page frame management bitmap
+  byte *vspace_bitmap; // Physical address of the user page frame management bitmap
   size_t used_pages;   // Amount of used pages
   int open_fds[TASKS_MAX_OPEN_FILES];
 } task_block_t;
@@ -576,9 +576,9 @@ que ocurre una interrupción de reloj se busca la siguiente tarea disponible en
 la tabla de task blocks (O sea, su estado es `TASK_RUNNABLE`) y se ejecuta el
 `jmp far` al selector de la nueva tarea.
 
-Por la naturaleza ciclica de de la ejecución, la nueva tarea necesariamente
-tiene el instruction pointer (eip) del procesador en la siguiente instrucción
-de la función de interrupción de reloj (`_isr32`).
+Por la naturaleza cíclica de la ejecución, la nueva tarea necesariamente tiene
+el instruction pointer (eip) del procesador en la siguiente instrucción de la
+función de interrupción de reloj (`_isr32`).
 
 ##### Función `_isr32`
 
@@ -614,8 +614,8 @@ _isr32:
 ```
 
 Antes de volver al código de la tarea con `iret`, se ejecuta `tasks_update`.
-Esta función se encarga de enviar el input de usuario a el standard input de
-la tarea y de actualizar la pantalla con el standard output.
+Esta función se encarga de enviar el input de usuario al standard input de la
+tarea y de actualizar la pantalla con el standard output.
 
 ##### Función `tasks_update`
 
@@ -669,7 +669,7 @@ void tasks_screen_update(void) {
 
 Y se ejecuta el código de la tarea hasta la próxima interrupción de reloj.
 
-##### Grafico 3: Ciclo de tareas y Scheduler
+##### Gráfico 3: Ciclo de tareas y Scheduler
 
 ```mermaid
 ---
@@ -749,13 +749,13 @@ virtuales.
 
 #### Decisiones de diseño
 
-Originalmente el kernel de AyOC2 corría y mostraba cuatro tareas en simultaneo.
+Originalmente el kernel de AyOC2 corría y mostraba cuatro tareas en simultáneo.
 Dividiendo la pantalla en una grilla, todas las tareas recibían entrada de
-usuario en simultaneo.
+usuario en simultáneo.
 
 Lo que yo envisionaba es:
 
-- Seleccionar que tarea se muestra por pantalla.
+- Seleccionar qué tarea se muestra por pantalla.
 - Solo la tarea seleccionada recibe entrada de usuario.
 - Las tareas deben poder finalizar y liberar los recursos utilizados.
 - Cada tarea debe tener un archivo de entrada y salida. O sea, standard input
@@ -787,6 +787,6 @@ TODO: Seguir por aca... Me voy a jugar un deadlock...
 
 ---
 
-## ¿Como empezar?
+## ¿Cómo empezar?
 
 ---
