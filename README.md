@@ -7,15 +7,11 @@ compliant.
 
 To build the kernel you need the following:
 
-- gcc
-- nasm
-- nm
-- ld
-- objcopy
-- GNU make
-- grub-mkrescue
-- qemu-full (or qemu-desktop?)
-- gdb
+### Debian / Ubuntu
+
+```bash
+apt install git make gcc nasm grub-common xorriso qemu-system gdb
+```
 
 ## Quickstart
 

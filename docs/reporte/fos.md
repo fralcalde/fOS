@@ -8,6 +8,8 @@ TODO: neovim code action create table of contents
 
 ## Introducción general
 
+### Descripción
+
 fOS es un kernel monolítico multitarea de un solo procesador de 32 bits para la
 arquitectura i386. Utiliza segmentación plana y paginación de 4 KB.
 
@@ -17,15 +19,19 @@ inspirado por la materia "Arquitectura y Organización del Computador II"
 (AyOC2) de la carrera "Ciencias de la Computación" en la Universidad de Buenos
 Aires (UBA).
 
+fOS asume el camino feliz en todo su diseño. Esto significa que no tiene
+validaciones de punteros y file descriptors en las syscalls, asume que el
+código de las tareas será correcto y no provee protecciones ni privacidad.
+
+### Motivaciones
+
 Durante el curso de la materia un trabajo práctico se enfocó en el desarrollo
 de un mini-kernel para la demostración de lo estudiado a lo largo del
 cuatrimestre. A la fecha de entrega, mi parecer es que fue el mejor trabajo
 práctico que hice en toda la carrera. Por lo cual, incluso luego de terminada
 la cursada, continué trabajando en él.
 
-### Las dos patadas iniciales
-
-En el [TP](https://github.com/AyOC-exactas/tp-sp-code-segment) original había dos puntos que "picaban" en el fondo de mi mente.
+En el [TP](https://github.com/AyOC-exactas/tp-sp-code-segment) original había dos puntos que "picaban" en el fondo de mi mente:
 
 1. Todas las tareas debían ser un loop infinito, lo cual el TP menciona en el
 [punto opcional 16b](https://github.com/AyOC-exactas/tp-sp-code-segment/blob/main/TPSP/tareas.md#tercera-parte-tareas-qu%C3%A9-es-eso) del módulo de tareas. Esto fue lo primero que decidí mejorar.
@@ -43,8 +49,6 @@ Pero por distintas situaciones fuera del marco teórico y técnico, el tiempo de
 desarrollo se estiró. Lo que primero pareció un kernel con dos o tres mejoras se
 convirtió en un proyecto de seis meses en el cual cada feature que implementaba
 me inspiraba a pensar en el siguiente.
-
-Esto me llevó a desarrollar:
 
 ### Features
 
@@ -187,8 +191,12 @@ implementación de los módulos que componen el kernel.
 
 ### Bootloader y booteo
 
+#### Descripción
+
 El kernel cumple la especificación [Multiboot2](https://www.gnu.org/software/grub/manual/multiboot2/multiboot.html) lo cual permite a bootloaders
-como GRUB bootear fOS.
+como GRUB bootear fOS. GRUB se encarga de cargar en memoria el código del
+kernel y de preparar el procesador. Luego el código de booteo de fOS carga sus
+propias estructuras de GDT y de paginación.
 
 #### Decisiones de diseño
 
@@ -481,6 +489,8 @@ flowchart TD
 
 ### Unidad de tareas (TASKS) y Scheduler
 
+#### Descripción
+
 La unidad de tareas toma la función de creación y destrucción de tareas, de
 manejar el bucle de ejecución de tareas, de enviar el input de usuario a la
 tarea seleccionada, de dibujar en pantalla el output de la tarea seleccionada y
@@ -511,7 +521,7 @@ entendimiento de ese sistema operativo. A cada paso consultaba los manuales (Por
 ejemplo: `man 2 open`), foros y artículos en internet, el chat de Telegram de
 Linux de la facultad y eventualmente el código fuente de Linux.
 
-Juntando todas estas ideas, se crea una estructura que representa una tarea en
+Juntando todas éstas ideas, se crea una estructura que representa una tarea en
 el kernel y se crea una tabla que contiene todas las tareas creadas. Se la llama
 `task_block`.
 
@@ -852,6 +862,12 @@ virtuales.
 
 ### Unidad de manejo de memoria (MMU)
 
+#### Descripción
+
+La unidad de manejo de memoria se encarga de mantener las estructuras de
+paginación y de controlar que recursos de memoria estan disponibles. Provee las
+funciones necesarias para mapear en los directorios de páginas de cada tarea.
+
 #### Decisiones de diseño
 
 #### Implementación
@@ -860,6 +876,8 @@ virtuales.
 
 ### Syscalls
 
+#### Descripción
+
 #### Decisiones de diseño
 
 #### Implementación
@@ -867,6 +885,8 @@ virtuales.
 ---
 
 ### Sistema virtual de archivos (VFS)
+
+#### Descripción
 
 #### Decisiones de diseño
 
@@ -882,6 +902,55 @@ virtuales.
 
 ---
 
-## ¿Cómo empezar?
+## ¿Cómo compilar y probarlo?
+
+### Requerimientos
+
+Para probarlo en una distribución Debian el usuario necesita las siguientes
+herramientas.
+
+- git
+- make
+- gcc
+- nasm
+- grub-common
+- xorriso
+- qemu-system
+- gdb
+- objcopy
+
+```bash
+apt install git make gcc nasm grub-common xorriso qemu-system gdb
+```
+
+### Paso a paso
+
+1. Clonar el repositorio y entrar al directorio `fOS`
+2. Correr las reglas del Makefile con `make`.
+3. Una vez abierto `qemu`, probar navegar las tareas con `<Tab>`.
+
+```bash
+git clone https://github.com/fralcalde/fOS.git
+cd fOS
+make
+```
+
+### Todo: ¿Cómo probarlo en hardware real?
+
+Todo: falta el comando dd que hay que correr.
+
+1. Si la imagen de disco no fue creada, hacerlo siguiendo los [pasos anteriores](#paso-a-paso).
+2. Copiar la imagen a un dispositivo de almacenamiento USB con `dd`.
+3. Introducir el USB en la computadora deseada.
+4. Seleccionar el USB como preferencia de booteo en la computadora deseada.
+5. Bootear.
+
+> [!NOTE]
+> Se puede generar la imagen de disco sin correr `qemu` con la regla de
+> Makefile `fOS.bin`.
+>
+> ```Bash
+> make fOS.bin
+> ```
 
 ---
