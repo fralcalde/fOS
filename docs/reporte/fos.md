@@ -20,8 +20,8 @@ Aires (UBA).
 Durante el curso de la materia un trabajo práctico se enfocó en el desarrollo
 de un mini-kernel para la demostración de lo estudiado a lo largo del
 cuatrimestre. A la fecha de entrega, mi parecer es que fue el mejor trabajo
-práctico que hice de entre todos los estudios en mi vida. Por lo cual, incluso
-luego de terminada la cursada, continué trabajando en él.
+práctico que hice en toda la carrera. Por lo cual, incluso luego de terminada
+la cursada, continué trabajando en él.
 
 ### Las dos patadas iniciales
 
@@ -182,12 +182,57 @@ Tareas de usuario y su "librería estandar de C" en `src/utasks/lib`.
 
 ## Introducción teórica
 
-Estado del arte de los módulos que componen el kernel.
+En esta sección se describe el estado del arte, funcionamiento y detalles de
+implementación de los módulos que componen el kernel.
 
 ### Bootloader y booteo
 
 El kernel cumple la especificación [Multiboot2](https://www.gnu.org/software/grub/manual/multiboot2/multiboot.html) lo cual permite a bootloaders
 como GRUB bootear fOS.
+
+#### Decisiones de diseño
+
+Lo importante para mí en el caso del bootloader eran dos puntos:
+
+1. Que eventualmente mi kernel booteara en hardware real.
+2. Poder introducir archivos estáticos que el kernel pudiera utilizar en su
+sistema de archivos.
+
+Para el punto 1, el problema era que el kernel de AyOC2 utilizaba la lectora de
+diskette para bootear en QEMU. Y si bien eso es viable en hardware real, en la
+práctica yo no tengo una lectora de diskettes.
+
+Por lo tanto se tomó la decisión de seguir la especificación Multiboot2 para
+lograr bootearlo desde un USB con GRUB. Y esto además soluciona el punto 2 ya
+que se puede incluir modulos de booteo.
+
+Agrego que la especificación posee una sección de [motivaciones](https://www.gnu.org/software/grub/manual/multiboot2/multiboot.html#Motivation) con buenos puntos.
+Entre ellos destaco:
+
+> 1.6 How to make OS development easier
+>
+> OS images should be easy to generate. Ideally, an OS image should simply be
+> an ordinary 32-bit executable file in whatever file format the operating
+> system normally uses. It should be possible to nm or disassemble OS images
+> just like normal executables. Specialized tools should not be required to
+> create OS images in a special file format. If this means shifting some work
+> from the operating system to a boot loader, that is probably appropriate,
+> because all the memory consumed by the boot loader will typically be made
+> available again after the boot process is created, whereas every bit of code
+> in the OS image typically has to remain in memory forever. The operating
+> system should not have to worry about getting into 32-bit mode initially,
+> because mode switching code generally needs to be in the boot loader anyway
+> in order to load operating system data above the 1MB boundary, and forcing
+> the operating system to do this makes creation of OS images much more
+> difficult.
+
+Lo malo de esta decisión es que pasó la implementación de booteo, que es gran
+parte de la materia, a un programa que no desarrollé yo mismo (GRUB). De todos
+modos, el trabajo práctico lo aprobé. Eso demuestra que lo supe hacer en el
+momento de la calificación y ahora lo que deseo es extender mi kernel para
+aprender mas allá del alcance de la materia.
+
+#### Implementación
 
 La especificación dice que
 
@@ -425,54 +470,12 @@ flowchart TD
   Stack -- Salta a --> cmain
 ```
 
-_Referencias:_
+#### _Referencias:_
 
 - _[Multiboot2 manual](https://www.gnu.org/software/grub/manual/multiboot2/multiboot.html)_
 - _[multiboot2.h](https://www.gnu.org/software/grub/manual/multiboot2/multiboot.html#multiboot2_002eh)_
 - _[boot.S](https://www.gnu.org/software/grub/manual/multiboot2/multiboot.html#boot_002eS)_
 - _[kernel.c](https://www.gnu.org/software/grub/manual/multiboot2/multiboot.html#kernel_002ec)_
-
-#### Decisiones de diseño
-
-Lo importante para mí en el caso del bootloader eran dos puntos:
-
-1. Que eventualmente mi kernel booteara en hardware real.
-2. Poder introducir archivos estáticos que el kernel pudiera utilizar en su
-sistema de archivos.
-
-Para el punto 1, el problema era que el kernel de AyOC2 utilizaba la lectora de
-diskette para bootear en QEMU. Y si bien eso es viable en hardware real, en la
-práctica yo no tengo una lectora de diskettes.
-
-Por lo tanto se tomó la decisión de seguir la especificación Multiboot2 para
-lograr bootearlo desde un USB con GRUB. Y esto además soluciona el punto 2 ya
-que se puede incluir modulos de booteo.
-
-La especificación posee una sección de [motivaciones](https://www.gnu.org/software/grub/manual/multiboot2/multiboot.html#Motivation) con buenos puntos.
-Entre ellos destaco:
-
-> 1.6 How to make OS development easier
->
-> OS images should be easy to generate. Ideally, an OS image should simply be
-> an ordinary 32-bit executable file in whatever file format the operating
-> system normally uses. It should be possible to nm or disassemble OS images
-> just like normal executables. Specialized tools should not be required to
-> create OS images in a special file format. If this means shifting some work
-> from the operating system to a boot loader, that is probably appropriate,
-> because all the memory consumed by the boot loader will typically be made
-> available again after the boot process is created, whereas every bit of code
-> in the OS image typically has to remain in memory forever. The operating
-> system should not have to worry about getting into 32-bit mode initially,
-> because mode switching code generally needs to be in the boot loader anyway
-> in order to load operating system data above the 1MB boundary, and forcing
-> the operating system to do this makes creation of OS images much more
-> difficult.
-
-Lo malo de esta decisión es que pasó la implementación de booteo, que es gran
-parte de la materia, a un programa que no desarrollé yo mismo (GRUB). De todos
-modos, el trabajo práctico lo aprobé. Eso demuestra que lo supe hacer en el
-momento de la calificación y ahora lo que deseo es extender mi kernel para
-aprender mas allá del alcance de la materia.
 
 ---
 
@@ -481,21 +484,54 @@ aprender mas allá del alcance de la materia.
 La unidad de tareas toma la función de creación y destrucción de tareas, de
 manejar el bucle de ejecución de tareas, de enviar el input de usuario a la
 tarea seleccionada, de dibujar en pantalla el output de la tarea seleccionada y
-de mantener los `task_block`.
+de mantener la tabla de **task blocks** que contienen datos de cada tarea.
 
 En el caso de fOS el scheduler puede ser considerado parte del modulo de
 tareas por su dependencia directa con las estructuras de datos y su pequeño
 alcance.
 
-La estructura de datos fundamental es el **task block**, detallada a continuación:
+#### Decisiones de diseño
 
-#### struct `task_block_t`
+Originalmente el kernel de AyOC2 corría y mostraba cuatro tareas en simultáneo,
+dividiendo la pantalla en una grilla. Todas las tareas recibían entrada de
+usuario en simultáneo.
 
-- El identificador único de la tarea. Es también la posición en la tabla.
+Lo que yo envisionaba es:
+
+- Seleccionar qué tarea se muestra por pantalla.
+- Sólo la tarea seleccionada recibe entrada de usuario.
+- Las tareas deben poder finalizar y liberar los recursos utilizados.
+- Cada tarea debe tener un archivo de entrada y salida. O sea, standard input
+y standard output.
+- Utilizar la primera y última línea de la pantalla para mostrar datos internos
+del kernel.
+
+Además del comportamiento, el diseño está inspirado por Linux e informado por mi
+entendimiento de ese sistema operativo. A cada paso consultaba los manuales (Por
+ejemplo: `man 2 open`), foros y artículos en internet, el chat de Telegram de
+Linux de la facultad y eventualmente el código fuente de Linux.
+
+Juntando todas estas ideas, se crea una estructura que representa una tarea en
+el kernel y se crea una tabla que contiene todas las tareas creadas. Se la llama
+`task_block`.
+
+La estructura debe poseer la información necesaria para saber si la tarea debe
+ser ejecutada, saber que recursos está utilizando y poseer campos indispensables
+por implementación como el CR3.
+
+Luego el scheduler consultará la tabla de tareas por sus estados, de esta forma
+sabiendo cuales ejecutar.
+
+#### Implementación
+
+##### struct `task_block_t`
+
+- El identificador único de la tarea. Es también la posición en la tabla de
+task blocks.
 - El selector de la entrada de GDT.
-- La dirección del directorio de páginas (CR3)
+- La dirección del directorio de páginas (CR3).
 - El tipo de tarea. (KERNEL o USER).
-- El estado del `task_block` para el Scheduler. (FREE, RUNNABLE o PAUSED).
+- El estado del `task_block` para el Scheduler. (FREE_SLOT, RUNNABLE o PAUSED).
 - La dirección virtual de comienzo del código.
 - La dirección física del bitmap de memoria virtual.
 - La cantidad de páginas de memoria utilizadas.
@@ -515,7 +551,7 @@ typedef struct task_block_t {
 } task_block_t;
 ```
 
-#### Creación de tarea de usuario
+##### Creación de tarea de usuario
 
 Para lanzar una tarea de usuario se utiliza la función `create_user_task` con
 la dirección virtual del comienzo del código como parámetro. La función
@@ -531,6 +567,13 @@ código.
 7. Se inicializa los archivos por defecto, standard input y standard output.
 
 Y se retorna el identificador de la tarea.
+
+Luego de crear la tarea se espera que se mapee en memoria todas las secciones
+necesarias para ejecutarla y finalmente se habilite la tarea con
+`sched_enable_task`.
+
+Se puede ver un ejemplo en [`launch_elf`](../../src/elf/elf.c) y
+[`ktask_launch_shell`](../../src/elf/elf.c).
 
 ##### Función `create_user_task`
 
@@ -566,19 +609,28 @@ size_t create_user_task(vaddr_t entry) {
 }
 ```
 
-Una vez creada la tarea, se la debe habilitar en el scheduler con
-`sched_enable_task(size_t task_id)`.
-
-#### Bucle de ejecución
+##### Bucle de ejecución
 
 El Scheduler ordena las tareas de manera Round-Robin sin prioridades. Cada vez
 que ocurre una interrupción de reloj se busca la siguiente tarea disponible en
 la tabla de task blocks (O sea, su estado es `TASK_RUNNABLE`) y se ejecuta el
-`jmp far` al selector de la nueva tarea.
+`jmp far` a su selector.
 
-Por la naturaleza cíclica de la ejecución, la nueva tarea necesariamente tiene
-el instruction pointer (eip) del procesador en la siguiente instrucción de la
-función de interrupción de reloj (`_isr32`).
+Por la naturaleza cíclica de la ejecución, la próxima tarea necesariamente
+tiene el instruction pointer (eip) del procesador en la siguiente instrucción
+de la función de interrupción de reloj (`_isr32`).
+
+> [!NOTE]
+> Excepto cuando la tarea fue recientemente creada y es la primera vez que se
+> la ejecuta. En ese caso, el eip será la dirección virtual de comienzo del
+> código.
+
+Antes de volver al código de la tarea con `iret`, se ejecuta `tasks_update`.
+Esta función se encarga de enviar el input de usuario al standard input de la
+tarea y de actualizar la pantalla con el standard output.
+
+Y finalmente, se ejecuta el código de la tarea hasta la próxima interrupción
+de reloj.
 
 ##### Función `_isr32`
 
@@ -612,10 +664,6 @@ _isr32:
     popad
     iret
 ```
-
-Antes de volver al código de la tarea con `iret`, se ejecuta `tasks_update`.
-Esta función se encarga de enviar el input de usuario al standard input de la
-tarea y de actualizar la pantalla con el standard output.
 
 ##### Función `tasks_update`
 
@@ -667,8 +715,6 @@ void tasks_screen_update(void) {
 }
 ```
 
-Y se ejecuta el código de la tarea hasta la próxima interrupción de reloj.
-
 ##### Gráfico 3: Ciclo de tareas y Scheduler
 
 ```mermaid
@@ -690,7 +736,7 @@ flowchart LR
   end
 ```
 
-#### Destrucción de tareas
+##### Destrucción de tareas
 
 Cuando se desea destruir una tarea de usuario se ejecutan los siguientes pasos:
 
@@ -731,11 +777,11 @@ size_t end_utask(task_id_t task_id) {
 
   // --- Freed all used memory
 
-  // Unset this task's gdt entry 'Present' bit.
+  // Unset this task's GDT entry 'Present' bit.
   gdt_id = tb->selector >> 3;
   gdt[gdt_id].p = 0;
 
-  // Unschedule task
+  // Deschedule task
   tb->state = TASK_SLOT_FREE;
 
   // wait a sec..
@@ -743,25 +789,64 @@ size_t end_utask(task_id_t task_id) {
 }
 ```
 
+##### Seleccionar tarea
+
+Para poder seleccionar una tarea, se define una variable `selected_task` y se
+ejecuta la función `tasks_input_process` en cada interrupción de teclado. Si la
+tecla apretada es `<Tab>` se incrementa `selected_task` en uno y se corre el
+puntero de lectura del standard output al comienzo para que durante la próxima
+ejecución de `tasks_update_screen` se utilize la pantalla completa.
+Finalmente, se actualiza el buffer interno de eventos del controlador de
+teclado.
+
+##### Función `tasks_input_process`
+
+```C
+// We can select tasks to see their execution by pressing <Tab>.
+static unused task_id_t selected_task = 0;
+:
+:
+/**
+ * Updates shared structures when keyboard interrupts happen.
+ * Updates the selected task if the pressed key is <Tab>.
+ */
+void tasks_input_process(uint8_t scancode) {
+  uint8_t *keyboard_state = (uint8_t *)&ENVIRONMENT->keyboard;
+  task_block_t *sel_tb = &task_blocks[selected_task];
+
+  // If user presses 'Tab' select next task
+  if (kb_get_kscancode(scancode) == KEY_TAB) {
+    selected_task = (selected_task + 1) % MAX_TASKS;
+    sel_tb = &task_blocks[selected_task];
+    terminal_clear();
+
+    if (sel_tb->state != TASK_SLOT_FREE) {
+      // FIXME: Probably impacting performance when the stdout grows too much.
+      // We just need to read enough to fill the screen with the last output.
+      // But right now we read the WHOOOLE thing.
+      size_t stdoutfd = sel_tb->open_fds[STDOUT_FILENO];
+      vfs_lseek(stdoutfd, 0, SEEK_SET);
+    }
+
+    return;
+  }
+
+  // Keyboard update internal buffer
+  kb_process_scancode(scancode);
+}
+```
+
+##### Tareas de kernel
+
 Para las tareas de kernel, todos los procesos son similares, pero se utilizan
 menos recursos. Por ejemplo, no se utiliza un bitmap para direcciones
 virtuales.
 
-#### Decisiones de diseño
+#### _Referencias_
 
-Originalmente el kernel de AyOC2 corría y mostraba cuatro tareas en simultáneo.
-Dividiendo la pantalla en una grilla, todas las tareas recibían entrada de
-usuario en simultáneo.
-
-Lo que yo envisionaba es:
-
-- Seleccionar qué tarea se muestra por pantalla.
-- Solo la tarea seleccionada recibe entrada de usuario.
-- Las tareas deben poder finalizar y liberar los recursos utilizados.
-- Cada tarea debe tener un archivo de entrada y salida. O sea, standard input
-y standard output.
-
-TODO: Seguir por aca... Me voy a jugar un deadlock...
+- <https://en.wikipedia.org/wiki/Process_control_block>
+- <https://linux-kernel-labs.github.io/refs/heads/master/lectures/processes.html>
+- <https://dev.to/vadher_nikunj_47e8c86d866/taskstruct-in-the-linux-kernel-every-field-explained-5269>
 
 ---
 
@@ -769,13 +854,23 @@ TODO: Seguir por aca... Me voy a jugar un deadlock...
 
 #### Decisiones de diseño
 
+#### Implementación
+
 ---
 
 ### Syscalls
 
+#### Decisiones de diseño
+
+#### Implementación
+
 ---
 
 ### Sistema virtual de archivos (VFS)
+
+#### Decisiones de diseño
+
+#### Implementación
 
 ---
 
