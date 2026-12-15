@@ -106,30 +106,6 @@ paddr_t mmu_init_kernel_dir(void) {
   return KERNEL_PAGE_DIR;
 }
 
-/** mmu_map kernel maps the kernel area in the task given by the cr3. It uses
- * identity mapping from 0x0 to 0x3FFFFF.
- */
-void mmu_map_kernel(uint32_t cr3) {
-  for (uint32_t i = 0; i < USER_FREE_PAGES_START / PAGE_SIZE; i++) {
-    mmu_map_page(cr3, i * PAGE_SIZE, i * PAGE_SIZE, MMU_P);
-  }
-}
-
-void mmu_map_vspace_bitmap(uint32_t cr3, paddr_t addr) {
-  // Mapeo e inicializo el virtual space bitmap
-  // paddr_t vspace_bm = (paddr_t)mmu_kpfalloc(1);
-  zero_page(addr);
-  mmu_map_page(cr3, TASK_BITMAP_VADDR, addr, MMU_P | MMU_W);
-  mmu_init_task_bitmap((byte *)addr);
-}
-
-void mmu_map_user_stack(uint32_t cr3, paddr_t addr) {
-  // Stack de la tarea en area de usuario <-> stack en memoria virtual
-  // Notar que el stack crece para arriba.
-  // paddr_t stack = mmu_upfalloc(1);
-  mmu_map_page(cr3, TASK_STACK_BASE - PAGE_SIZE, addr, MMU_U | MMU_W | MMU_P);
-}
-
 /** mmu_init_task_dir inicializa la estructura de paginación vinculada a una
  * tarea
  * @return el contenido que se ha de cargar en un registro CR3 para la tarea
@@ -170,6 +146,30 @@ void mmu_init_task_bitmap(byte *vspace_bitmap) {
   bitmap_set(vspace_bitmap, stack_pos);
   bitmap_set(vspace_bitmap, shared_pos);
   bitmap_set(vspace_bitmap, on_demand_pos);
+}
+
+/** mmu_map kernel maps the kernel area in the task given by the cr3. It uses
+ * identity mapping from 0x0 to 0x3FFFFF.
+ */
+void mmu_map_kernel(uint32_t cr3) {
+  for (uint32_t i = 0; i < USER_FREE_PAGES_START / PAGE_SIZE; i++) {
+    mmu_map_page(cr3, i * PAGE_SIZE, i * PAGE_SIZE, MMU_P);
+  }
+}
+
+void mmu_map_vspace_bitmap(uint32_t cr3, paddr_t addr) {
+  // Mapeo e inicializo el virtual space bitmap
+  // paddr_t vspace_bm = (paddr_t)mmu_kpfalloc(1);
+  zero_page(addr);
+  mmu_map_page(cr3, TASK_BITMAP_VADDR, addr, MMU_P | MMU_W);
+  mmu_init_task_bitmap((byte *)addr);
+}
+
+void mmu_map_user_stack(uint32_t cr3, paddr_t addr) {
+  // Stack de la tarea en area de usuario <-> stack en memoria virtual
+  // Notar que el stack crece para arriba.
+  // paddr_t stack = mmu_upfalloc(1);
+  mmu_map_page(cr3, TASK_STACK_BASE - PAGE_SIZE, addr, MMU_U | MMU_W | MMU_P);
 }
 
 /**
@@ -276,7 +276,7 @@ void copy_page(paddr_t dst_addr, paddr_t src_addr) {
   mmu_unmap_page(cr3, DST_VIRT_PAGE);
 }
 
-// COMPLETAR: devuelve true si se atendió el page fault y puede continuar la
+// Devuelve true si se atendió el page fault y puede continuar la
 // ejecución y false si no se pudo atender
 bool page_fault_handler(vaddr_t virt) {
   print("Atendiendo page fault...", 0, 0, C_FG_WHITE | C_BG_BLACK);

@@ -28,18 +28,20 @@ typedef struct page_bitmap_t {
   unsigned value : 1;
 } __attribute__((packed)) page_bitmap_t;
 
+// Inicialización de las estructuras de memoria
 void mmu_init(void);
 void mmu_enable_paging(void);
 paddr_t mmu_init_kernel_dir(void);
-void mmu_map_kernel(uint32_t cr3);
-void mmu_map_vspace_bitmap(uint32_t cr3, paddr_t addr);
-void mmu_map_user_stack(uint32_t cr3, paddr_t addr);
+
+// Funciones de inicialización de memoria de las tareas.
 paddr_t mmu_init_task_dir();
 void mmu_init_bitmaps();
 void mmu_init_task_bitmap(byte *vspace_bitmap);
 
-paddr_t mmu_next_free_kernel_page(void);
-paddr_t mmu_next_free_user_page(void);
+// Funciones de mapeo. Utilizadas por el kernel y las tareas.
+void mmu_map_kernel(uint32_t cr3);
+void mmu_map_vspace_bitmap(uint32_t cr3, paddr_t addr);
+void mmu_map_user_stack(uint32_t cr3, paddr_t addr);
 void mmu_map_page(uint32_t cr3, vaddr_t virt, paddr_t phy, uint32_t attrs);
 paddr_t mmu_unmap_page(uint32_t cr3, vaddr_t virt);
 
