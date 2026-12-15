@@ -36,7 +36,7 @@ idt_descriptor_t IDT_DESC = {sizeof(idt) - 1, (uint32_t)&idt};
     }
 */
 
-/* COMPLETAR: Dado un numero de de interrupcion asigna a `idt` la entrada
+/* Dado un numero de de interrupcion asigna a `idt` la entrada
  * correspondiente con nivel 0 */
 #define IDT_ENTRY0(numero)                                                     \
   idt[numero] = (idt_entry_t){.offset_31_16 = HIGH_16_BITS(&_isr##numero),     \
@@ -46,7 +46,7 @@ idt_descriptor_t IDT_DESC = {sizeof(idt) - 1, (uint32_t)&idt};
                               .dpl = 0,                                        \
                               .present = 1}
 
-/* COMPLETAR: Dado un numero de de interrupcion asigna a `idt` la entrada
+/* Dado un numero de de interrupcion asigna a `idt` la entrada
  * correspondiente con nivel 3 */
 #define IDT_ENTRY3(numero)                                                     \
   idt[numero] = (idt_entry_t){.offset_31_16 = HIGH_16_BITS(&_isr##numero),     \

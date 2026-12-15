@@ -78,10 +78,8 @@ extern syscall_handler
     cmp edx, CS_RING_0_SEL
     je .ring0_exception
 
-    ; COMPLETAR (opcional):
-    ;   Si caemos acá es porque una tarea causó una excepción
-    ;   En lugar de frenar el sistema podríamos matar la tarea (o reiniciarla)
-    ;   ¿Cómo harían eso?
+    ;   TODO: Instead of hanging the whole kernel we could kill the task that
+    ;   caused an exception here.
     call kernel_exception
     add esp, 10*4
     popad

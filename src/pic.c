@@ -38,7 +38,6 @@ void pic_finish2(void) {
   outb(PIC2_PORT, 0x20);
 }
 
-// COMPLETAR: implementar pic_reset()
 void pic_reset() {
   // PIC1 Init
   outb(PIC1_PORT, 0x11); // ICW1: IRQs activas por flanco, Modo cascada, ICW4 Si
