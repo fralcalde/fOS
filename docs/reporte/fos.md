@@ -881,7 +881,7 @@ ellas.
 #### Descripción
 
 La unidad de manejo de memoria se encarga de mantener las estructuras de
-paginación y de controlar que recursos de memoria están disponibles. Provee las
+paginación y de controlar qué recursos de memoria están disponibles. Provee las
 funciones necesarias para mapear en los directorios de páginas de cada tarea.
 
 #### Decisiones de diseño
@@ -891,12 +891,42 @@ Divide la memoria en dos. La parte baja para el kernel y la parte alta para el
 usuario. En cada una de esas secciones existe una región de páginas libres para
 utilizar a demanda.
 
-El seguimiento de las páginas libres se realiza a partir de bitmaps. Cada bit
-seteado representa una página ocupada y cada bit limpiado representa una página
-libre.
+Pero el kernel de AyOC2 mantenía un puntero a la dirección de "la última página
+libre", el cual incrementaba en cada pedido. Ésto claramente falla cuando
+desbordamos la variable y retornamos al comienzo. Incluso si tuvieramos el
+cuidado de no escribir sobre las páginas de código, ya no recordaríamos qué
+paginas están ocupadas. Por lo tanto, se decide descartar éste método.
 
-Además existe un bitmap por tarea que cumple la misma función pero por
-direcciones virtuales de páginas.
+Se elige, en cambio, realizar el seguimiento de páginas libres a partir de
+bitmaps. Cada bit seteado representa una página ocupada y cada bit limpio
+representa una página libre.
+
+Existen dos bitmaps, uno para las páginas libres de kernel y uno para las
+páginas libres de usuario. Además existe un bitmap por tarea que cumple la
+misma función pero por direcciones virtuales de páginas.
+
+Y cada bitmap ocupa una página entera.
+
+Por lo tanto, en todo momento existen `#Tareas + 2` páginas ocupadas por bitmaps
+en el kernel. Sin incluir las tareas de kernel.
+
+La MMU provee interfaces de pedido de memoria `mmu_pfalloc` y de liberación de
+memoria `mmu_pffree`.
+
+Para mapear páginas se espera como parámetro el identificador de la tarea y
+la cantidad de páginas a mapear. La MMU garantiza que las páginas mapeadas son
+contiguas en espacio virtual, pero no necesariamente en espacio físico y
+devuelve un puntero al comienzo de la primera página.
+
+Para liberar páginas se espera como parámetro el identificador único de la tarea
+y la dirección virtual de la página. En éste caso no devuelve nada.
+
+Notar que en el caso de liberar, la MMU espera que si la tarea mapeó múltiples
+páginas, se deben liberar una por una.
+
+> [!WARNING]
+>
+> Esto no se encuentra implementado actualmente.
 
 ##### Gráfico 4: Mapa de memoria
 
