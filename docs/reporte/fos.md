@@ -734,24 +734,7 @@ void tasks_screen_update(void) {
 
 ##### Gráfico 3: Ciclo de tareas y Scheduler
 
-```mermaid
----
-config:
-  title: Ciclo de tareas y Scheduler
----
-flowchart LR
-  task_code -- clock_interrupt --> sched_next_task
-  tasks_update_screen --> task_code
-  next_task_selector --> tasks_gather_input
-
-  subgraph _isr32
-    sched_next_task -- jump far --> next_task_selector
-  end
-
-  subgraph tasks_update
-  tasks_gather_input --> tasks_update_screen
-  end
-```
+![Ciclo de tareas y Scheduler](../../img/tasks_loop.svg)
 
 ##### Destrucción de tareas
 
@@ -868,6 +851,10 @@ para situaciones donde debemos esperar que los recursos esten disponibles.
 las cuales espera valores de retorno. Hoy en día no existe comunicación entre
 ellas.
 
+3. Al cambiar de tarea seleccionada se lee mucho contenido del standard output
+y probablemente impacte el rendimiento. Se puede implementar una función que
+calcule el offset justo para utilizar toda la pantalla, y nada mas.
+
 #### _Referencias_
 
 - <https://en.wikipedia.org/wiki/Process_control_block>
@@ -915,7 +902,7 @@ memoria `mmu_pffree`.
 
 Para mapear páginas se espera como parámetro el identificador de la tarea y
 la cantidad de páginas a mapear. La MMU garantiza que las páginas mapeadas son
-contiguas en espacio virtual, pero no necesariamente en espacio físico y
+contiguas en espacio virtual, pero no necesariamente en espacio físico. Y
 devuelve un puntero al comienzo de la primera página.
 
 Para liberar páginas se espera como parámetro el identificador único de la tarea
@@ -926,28 +913,181 @@ páginas, se deben liberar una por una.
 
 > [!WARNING]
 >
-> Esto no se encuentra implementado actualmente.
+> Esto no se encuentra implementado actualmente. Pero debería estar en la
+> mini-libc que se le provee a las tareas.
 
 ##### Gráfico 4: Mapa de memoria
 
-- Kernel (0x1_000 a Userland).
-- - Código de kernel (`_kernel_start_ = 0x1_000` a `_kernel_end_ = len(código)`)
-- - _---- Espacio libre ----_
-- - Página compartida (0x23_000)
-- - Stack (0x24_000)
-- - Page directory (0x25_000)
-- - Page table 0 (0x26_000)
-- - Task block table (0x27_000)
-- - Bitmap de páginas libres de kernel (0x28_000)
-- - Bitmap de páginas libres de usuario (0x29_000)
-- - _---- Espacio libre ----_
-- - Memoria de video (0xA0_000 a 0xBF_FFF)
-- - Memoria de BIOS (0xC0_000 a 0x1_000_000)
-- - Páginas libres (0x1_000_000 a Userland)
-- Userland (0x4_000_000 a fin de la memoria)
-- - Páginas libres de usuario
+![Mapa de memoria](../../img/memory_layout.svg)
 
 #### Implementación
+
+En la implementación los bitmaps de páginas libres ocupan una página cada uno.
+O sea, 4 KB. Y en 4 KB hay 4096 bytes o 32768 bits. Por lo tanto, se proveen
+32768 páginas de memoria dinámica. Eso equivale a 128 MB (megabytes).
+
+`4096 byte * 8 bit/byte = 32768 bit => 32768 page`
+
+`32768 page * 4096 byte/page = 134217728 byte = 131072 kilobyte = 128 megabyte`
+
+> [!WARNING]
+>
+> Notar que según el [mapa de memoria](#gráfico-4-mapa-de-memoria) las páginas
+> libres de kernel comienzan en la dirección 0x1_000_000, entonces, el bitmap de
+> kernel puede seleccionar desde 0x1_000_000 hasta 0x9_000_000. Lo cual es mayor
+> 0x4_000_000 (Donde comienzan las páginas libres de usuario).
+>
+> Por ahora, lo ignoramos.
+
+##### Función `mmu_init`
+
+Ésta es la función llamada por `kernel.c` al momento de iniciar la MMU. Se
+encarga de inicializar el directorio de páginas del kernel, de habilitar la
+paginación y preparar los bitmaps de páginas libres.
+
+```C
+void mmu_init() {
+  paddr_t page_directory = mmu_init_kernel_dir();
+  lcr3(page_directory);
+  mmu_enable_paging();
+  mmu_init_bitmaps();
+}
+```
+
+Iniciar los bitmaps es simplemente limpiar todos los bits de las páginas de
+memoria donde se alojan.
+
+##### Función `mmu_map_page` y `mmu_unmap_page`
+
+Son las funciones que escriben directamente a los directorios de páginas.
+`mmu_map_page` mapea una dirección virtual con una física con atributos dados.
+`mmu_unmap_page` limpia el mapeo de la tabla de páginas, si existía.
+
+Éstas funciones impactan fuertemente el rendimiento del sistema ya que invalidan
+todo el translation lookaside buffer (TLB) cada vez que son llamadas.
+
+##### Función `mmu_kpfalloc`
+
+Kernel page frame allocator.
+
+Dado un número de páginas, busca una secuencia de esa cantidad de páginas libres
+contiguas en el bitmap de área kernel, las reserva y devuelve la dirección
+física de la primer página.
+
+```C
+paddr_t mmu_kpfalloc(size_t pages) {
+  // Search for free contiguous pages on kernel space bitmap.
+  size_t bitpos =
+      bitmap_search_seq((byte *)kpage_bitmap, false, pages, PAGE_SIZE);
+
+  // Set the bits for the selected pages
+  for (uint32_t i = 0; i < pages; i++) {
+    bitmap_set((byte *)kpage_bitmap, bitpos + i);
+  }
+
+  return (paddr_t)(bitpos * PAGE_SIZE + KERNEL_FREE_PAGES_START);
+}
+```
+
+##### Función `mmu_upfalloc`
+
+User page frame allocator.
+
+Dado un número de páginas, busca una secuencia de esa cantidad de páginas libres
+contiguas en el bitmap de área de usuario, las reserva y devuelve la dirección
+física de la primer página.
+
+```C
+paddr_t mmu_upfalloc(size_t pages) {
+  // Search for free contiguous pages on user space bitmap.
+  size_t bitpos =
+      bitmap_search_seq((byte *)upage_bitmap, false, pages, PAGE_SIZE);
+
+  // Set the bits for the selected pages
+  for (uint32_t i = 0; i < pages; i++) {
+    bitmap_set((byte *)upage_bitmap, bitpos + i);
+  }
+
+  return (paddr_t)(bitpos * PAGE_SIZE + USER_FREE_PAGES_START);
+}
+```
+
+##### Función `mmu_pfalloc`
+
+Page frame allocator.
+
+Dada una tarea `task_id` y un número de páginas `n`, búsca una secuencia de `n`
+páginas libres contiguas en el bitmap de espacio virtual de la tarea `task_id`.
+Luego por cada dirección virtual de página mapea la primer página libre en el
+área de usuario.
+
+```C
+void *mmu_pfalloc(task_id_t task_id, size_t pages) {
+  task_block_t *tb = get_task_block(task_id);
+  size_t cr3 = tb->cr3;
+  byte *task_bitmap = tb->vspace_bitmap;
+
+  // Search for free contiguous pages on virtual space bitmap.
+  size_t vbitpos =
+      bitmap_search_seq((byte *)task_bitmap, false, pages, PAGE_SIZE);
+
+  // For each virtual space page, search for a physical page and map it.
+  for (uint32_t i = 0; i < pages; i++) {
+    bitmap_set((byte *)task_bitmap, vbitpos + i);
+
+    // Search for free page on physical user space bitmap and set it.
+    paddr_t paddr = (paddr_t)mmu_upfalloc(1);
+
+    // Compute the virtual address for selected page.
+    vaddr_t vaddr = (vbitpos + i) * PAGE_SIZE + TASK_DATA_PAGES_START;
+
+    // Map the selected pages
+    mmu_map_page(cr3, vaddr, paddr, MMU_P | MMU_W | MMU_U);
+  }
+
+  tb->used_pages += pages;
+  return (void *)(vbitpos * PAGE_SIZE + TASK_DATA_PAGES_START);
+}
+```
+
+##### Gráfico 5: mmu_pfalloc
+
+![MMU](../../img/mmu_pfalloc.svg)
+
+##### Función `mmu_pffree`
+
+Page frame free.
+
+Dada una tarea `task_id` y una dirección virtual de página `virt`, la libera en
+el bitmap de la tarea `task_id`, la libera en el bitmap de área de usuario y la
+desmapea.
+
+```C
+void mmu_pffree(task_id_t task_id, vaddr_t virt) {
+  kassert(virt % PAGE_SIZE == 0, "vaddr is not a page frame address.");
+  task_block_t *tb = get_task_block(task_id);
+  uint32_t cr3 = tb->cr3;
+  byte *task_bitmap = tb->vspace_bitmap;
+  uint32_t pd_index = VIRT_PAGE_DIR(virt);
+  uint32_t pt_index = VIRT_PAGE_TABLE(virt);
+
+  pd_entry_t *pd = (pd_entry_t *)CR3_TO_PAGE_DIR(cr3);
+  pd_entry_t pde = pd[pd_index];
+
+  pt_entry_t *pt = (pt_entry_t *)MMU_ENTRY_PADDR(pde.pt);
+  pt_entry_t pte = pt[pt_index];
+
+  paddr_t phy = MMU_ENTRY_PADDR(pte.page);
+
+  size_t bitpos = (phy - USER_FREE_PAGES_START) / PAGE_SIZE;
+  size_t task_bitpos = (virt - USER_FREE_PAGES_START) / PAGE_SIZE;
+
+  bitmap_reset((byte *)upage_bitmap, bitpos);
+  bitmap_reset(task_bitmap, task_bitpos);
+  mmu_unmap_page(cr3, virt);
+  tb->used_pages -= 1;
+}
+```
 
 #### Posibles mejoras
 
@@ -955,11 +1095,11 @@ páginas, se deben liberar una por una.
 estáticamente porque así era diseñado el kernel de AyOC2. Aquí se podría
 utilizar el mapa de memoria que entrega el bootloader.
 
-2. Evitar refrescar el translation lookaside buffer (TLB) entero cada vez que se
-mapea una página.
+2. Evitar refrescar el TLB entero cada vez que se mapea o desmapea una página.
 
 3. Implementar el allocator de K&R que se implementó para la mini-libc de tareas
-de usuario.
+de usuario, pero para uso interno del kernel. Permitiendo un uso mas eficiente
+de la memoria.
 
 4. Utilizar spinlocks, semáforos y otras estructuras defensivas para los
 accesos a las estructuras, cómo los bitmaps.
@@ -968,7 +1108,11 @@ accesos a las estructuras, cómo los bitmaps.
 mezcladas.
 
 6. La función del bitmap de espacio virtual puede ser cumplida por el page
-directory y las page tables.
+directory y las page tables. Liberando al menos una página por tarea.
+
+7. Pobre encapsulamiento. Las funciónes `mmu_pfalloc` y `mmu_pffree` no deberían
+tener que buscar el CR3 y el bitmap de tarea en el módulo de tareas. Si no, que
+deberían recibirlo por parámetro.
 
 #### _Referencias_
 

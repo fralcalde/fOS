@@ -337,7 +337,7 @@ paddr_t mmu_upfalloc(size_t pages) {
  * @param paddr_t phy. The page frame to free.
  */
 void mmu_kpffree(paddr_t phy) {
-  kassert(phy % PAGE_SIZE == 0, "vaddr is not a page frame address.");
+  kassert(phy % PAGE_SIZE == 0, "phy is not a page frame address.");
 
   size_t bitpos = (phy - KERNEL_FREE_PAGES_START) / PAGE_SIZE;
   bitmap_reset((byte *)kpage_bitmap, bitpos);
@@ -362,7 +362,7 @@ void *mmu_pfalloc(task_id_t task_id, size_t pages) {
   size_t cr3 = tb->cr3;
   byte *task_bitmap = tb->vspace_bitmap;
 
-  // Search for free contigous pages on virtual space bitmap.
+  // Search for free contiguous pages on virtual space bitmap.
   size_t vbitpos =
       bitmap_search_seq((byte *)task_bitmap, false, pages, PAGE_SIZE);
 
