@@ -431,52 +431,7 @@ void cmain() {
 }
 ```
 
-##### Gráfico 2: Secuencia de booteo
-
-```mermaid
----
-title: Secuencia de booteo
-config:
----
-flowchart TD
-  grub.cfg["`**grub.cfg**
-  Puntero a ejecutable del OS
-  Punteros a módulos de boot
-  `"]
-  mboot2_header["`
-    **Multiboot2 header**
-    Especifica arquitectura i386
-  `"]
-  cpu["`
-  **CPU**
-  A20 Enabled
-  CR0.PG = 0
-  CR0.PE = 1
-  `"]
-
-  subgraph GRUB
-    grub.cfg
-  end
-
-  subgraph kernel.c
-    cmain
-  end
-
-  subgraph boot.S
-    direction TB
-    mboot2_header
-    multiboot_entry -- Carga --> GDT
-    GDT -- Salto largo a --> modo_protegido
-    modo_protegido -- Inicializa --> Segmentos
-    Segmentos -- Inicializa --> Stack
-  end
-
-
-  GRUB -- Lee --> mboot2_header
-  mboot2_header -- Configura --> cpu
-  cpu -- Salta a --> multiboot_entry
-  Stack -- Salta a --> cmain
-```
+![Secuencia de booteo](../../img/multiboot2_sequence.svg)
 
 #### Posibles mejoras
 
@@ -732,8 +687,6 @@ void tasks_screen_update(void) {
 }
 ```
 
-##### Gráfico 3: Ciclo de tareas y Scheduler
-
 ![Ciclo de tareas y Scheduler](../../img/tasks_loop.svg)
 
 ##### Destrucción de tareas
@@ -916,8 +869,6 @@ páginas, se deben liberar una por una.
 > Esto no se encuentra implementado actualmente. Pero debería estar en la
 > mini-libc que se le provee a las tareas.
 
-##### Gráfico 4: Mapa de memoria
-
 ![Mapa de memoria](../../img/memory_layout.svg)
 
 #### Implementación
@@ -1050,9 +1001,7 @@ void *mmu_pfalloc(task_id_t task_id, size_t pages) {
 }
 ```
 
-##### Gráfico 5: mmu_pfalloc
-
-![MMU](../../img/mmu_pfalloc.svg)
+![Función mmu_pfalloc](../../img/mmu_pfalloc.svg)
 
 ##### Función `mmu_pffree`
 
