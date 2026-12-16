@@ -967,6 +967,9 @@ accesos a las estructuras, cómo los bitmaps.
 5. No dividir mas entre páginas de kernel y de usuario. La MMU podría seguirlas
 mezcladas.
 
+6. La función del bitmap de espacio virtual puede ser cumplida por el page
+directory y las page tables.
+
 #### _Referencias_
 
 - [OSDev.org: Memory map](https://wiki.osdev.org/Memory_Map_(x86))
