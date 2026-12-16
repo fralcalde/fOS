@@ -88,10 +88,6 @@ TALLER System Programming - Arquitectura y Organizacion de Computadoras - FCEN
 /* Direcciones de memoria */
 /* -------------------------------------------------------------------------- */
 
-// direccion fisica de comienzo del bootsector (copiado)
-#define BOOTSECTOR 0x00001000
-// direccion fisica de comienzo del kernel
-#define KERNEL 0x00001200
 // direccion fisica del buffer de video
 #define VIDEO 0x000B8000
 // direccion fisica de la pagina de memoria compartida
@@ -99,7 +95,7 @@ TALLER System Programming - Arquitectura y Organizacion de Computadoras - FCEN
 
 /* MMU */
 /* -------------------------------------------------------------------------- */
-/* Definan:
+/*
 VIRT_PAGE_OFFSET(X) devuelve el offset dentro de la página, donde X es una
         dirección virtual
 VIRT_PAGE_TABLE(X) devuelve la page table entry correspondiente, donde X
