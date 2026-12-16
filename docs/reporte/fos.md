@@ -478,7 +478,14 @@ flowchart TD
   Stack -- Salta a --> cmain
 ```
 
-#### _Referencias:_
+#### Posibles mejoras
+
+1. Mejoras de inicialización de módulos de booteo. La implementación actual es
+place-holder.
+
+2. Utilizar el [mapa de memoria](https://www.gnu.org/software/grub/manual/multiboot2/multiboot.html#Memory-map) entregado por GRUB para cada parte del kernel.
+
+#### _Referencias_
 
 - _[Multiboot2 manual](https://www.gnu.org/software/grub/manual/multiboot2/multiboot.html)_
 - _[multiboot2.h](https://www.gnu.org/software/grub/manual/multiboot2/multiboot.html#multiboot2_002eh)_
@@ -852,6 +859,15 @@ Para las tareas de kernel, todos los procesos son similares, pero se utilizan
 menos recursos. Por ejemplo, no se utiliza un bitmap para direcciones
 virtuales.
 
+#### Posibles mejoras
+
+1. Capacidad de bloquear ejecución de tareas con un nuevo estado `TASK_BLOCKED`
+para situaciones donde debemos esperar que los recursos esten disponibles.
+
+2. Estructura de arbol de tareas. Una tarea podría disparar muchas subtareas de
+las cuales espera valores de retorno. Hoy en día no existe comunicación entre
+ellas.
+
 #### _Referencias_
 
 - <https://en.wikipedia.org/wiki/Process_control_block>
@@ -865,12 +881,66 @@ virtuales.
 #### Descripción
 
 La unidad de manejo de memoria se encarga de mantener las estructuras de
-paginación y de controlar que recursos de memoria estan disponibles. Provee las
+paginación y de controlar que recursos de memoria están disponibles. Provee las
 funciones necesarias para mapear en los directorios de páginas de cada tarea.
 
 #### Decisiones de diseño
 
+fOS hereda el diseño del [mapa de memoria](#gráfico-4-mapa-de-memoria) del kernel de AyOC2.
+Divide la memoria en dos. La parte baja para el kernel y la parte alta para el
+usuario. En cada una de esas secciones existe una región de páginas libres para
+utilizar a demanda.
+
+El seguimiento de las páginas libres se realiza a partir de bitmaps. Cada bit
+seteado representa una página ocupada y cada bit limpiado representa una página
+libre.
+
+Además existe un bitmap por tarea que cumple la misma función pero por
+direcciones virtuales de páginas.
+
+##### Gráfico 4: Mapa de memoria
+
+- Kernel (0x1_000 a Userland).
+- - Código de kernel (`_kernel_start_ = 0x1_000` a `_kernel_end_ = len(código)`)
+- - _---- Espacio libre ----_
+- - Página compartida (0x23_000)
+- - Stack (0x24_000)
+- - Page directory (0x25_000)
+- - Page table 0 (0x26_000)
+- - Task block table (0x27_000)
+- - Bitmap de páginas libres de kernel (0x28_000)
+- - Bitmap de páginas libres de usuario (0x29_000)
+- - _---- Espacio libre ----_
+- - Memoria de video (0xA0_000 a 0xBF_FFF)
+- - Memoria de BIOS (0xC0_000 a 0x1_000_000)
+- - Páginas libres (0x1_000_000 a Userland)
+- Userland (0x4_000_000 a fin de la memoria)
+- - Páginas libres de usuario
+
 #### Implementación
+
+#### Posibles mejoras
+
+1. Muchas partes del kernel aun utilizan regiones de memoria mapeadas
+estáticamente porque así era diseñado el kernel de AyOC2. Aquí se podría
+utilizar el mapa de memoria que entrega el bootloader.
+
+2. Evitar refrescar el translation lookaside buffer (TLB) entero cada vez que se
+mapea una página.
+
+3. Implementar el allocator de K&R que se implementó para la mini-libc de tareas
+de usuario.
+
+4. Utilizar spinlocks, semáforos y otras estructuras defensivas para los
+accesos a las estructuras, cómo los bitmaps.
+
+5. No dividir mas entre páginas de kernel y de usuario. La MMU podría seguirlas
+mezcladas.
+
+#### _Referencias_
+
+- [OSDev.org: Memory map](https://wiki.osdev.org/Memory_Map_(x86))
+- [OSDev.org: Page frame allocation > Bitmap](https://wiki.osdev.org/Page_Frame_Allocation#Bitmap)
 
 ---
 
@@ -882,6 +952,8 @@ funciones necesarias para mapear en los directorios de páginas de cada tarea.
 
 #### Implementación
 
+#### _Referencias_
+
 ---
 
 ### Sistema virtual de archivos (VFS)
@@ -891,6 +963,20 @@ funciones necesarias para mapear en los directorios de páginas de cada tarea.
 #### Decisiones de diseño
 
 #### Implementación
+
+#### _Referencias_
+
+---
+
+### Userland mini-libc
+
+#### Descripción
+
+#### Decisiones de diseño
+
+#### Implementación
+
+#### _Referencias_
 
 ---
 
