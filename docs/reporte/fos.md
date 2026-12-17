@@ -189,6 +189,10 @@ Tareas de usuario y su "librería estandar de C" en `src/utasks/lib`.
 En esta sección se describe el estado del arte, funcionamiento y detalles de
 implementación de los módulos que componen el kernel.
 
+##### Gráfico 2: Diagrama de alto nivel
+
+![Diagrama de alto nivel](../../img/highlevel_diagram.svg)
+
 ### Bootloader y booteo
 
 #### Descripción
@@ -430,6 +434,8 @@ void cmain() {
   }
 }
 ```
+
+##### Gráfico 3: Secuencia de booteo
 
 ![Secuencia de booteo](../../img/multiboot2_sequence.svg)
 
@@ -687,6 +693,8 @@ void tasks_screen_update(void) {
 }
 ```
 
+##### Gráfico 4: Ciclo de tareas
+
 ![Ciclo de tareas y Scheduler](../../img/tasks_loop.svg)
 
 ##### Destrucción de tareas
@@ -869,6 +877,8 @@ páginas, se deben liberar una por una.
 > Esto no se encuentra implementado actualmente. Pero debería estar en la
 > mini-libc que se le provee a las tareas.
 
+##### Gráfico 5: Mapa de memoria
+
 ![Mapa de memoria](../../img/memory_layout.svg)
 
 #### Implementación
@@ -1000,6 +1010,8 @@ void *mmu_pfalloc(task_id_t task_id, size_t pages) {
   return (void *)(vbitpos * PAGE_SIZE + TASK_DATA_PAGES_START);
 }
 ```
+
+##### Gráfico 6: `mmu_pfalloc` en la arquitectura
 
 ![Función mmu_pfalloc](../../img/mmu_pfalloc.svg)
 
