@@ -83,6 +83,7 @@ caracteres a cada sección de la pantalla. Pero claramente, si la pantalla tiene
 muchos caracteres, el stack puede desbordar. Por lo tanto ahora se reserva un
 espacio de memoria del tamaño deseado y se pasa un puntero a los datos.
 - El usuario puede seleccionar tareas de forma Round-Robin con `<Tab>`.
+- El kernel puede ejecutar "tareas de kernel".
 
 ### Organización de archivos del proyecto
 
@@ -490,8 +491,8 @@ ejemplo: `man 2 open`), foros y artículos en internet, el chat de Telegram de
 Linux de la facultad y eventualmente el código fuente de Linux.
 
 Juntando todas éstas ideas, se crea una estructura que representa una tarea en
-el kernel y se crea una tabla que contiene todas las tareas creadas. Se la llama
-`task_block`.
+el kernel (`task_block`) y se crea una tabla que contiene todas las tareas
+creadas.
 
 La estructura debe poseer la información necesaria para saber si la tarea debe
 ser ejecutada, saber que recursos está utilizando y poseer campos indispensables
@@ -834,7 +835,7 @@ funciones necesarias para mapear en los directorios de páginas de cada tarea.
 
 #### Decisiones de diseño
 
-fOS hereda el diseño del [mapa de memoria](#gráfico-4-mapa-de-memoria) del kernel de AyOC2.
+fOS hereda el diseño del [mapa de memoria](#gráfico-5-mapa-de-memoria) del kernel de AyOC2.
 Divide la memoria en dos. La parte baja para el kernel y la parte alta para el
 usuario. En cada una de esas secciones existe una región de páginas libres para
 utilizar a demanda.
@@ -899,6 +900,13 @@ O sea, 4 KB. Y en 4 KB hay 4096 bytes o 32768 bits. Por lo tanto, se proveen
 > 0x4_000_000 (Donde comienzan las páginas libres de usuario).
 >
 > Por ahora, lo ignoramos.
+
+> [!WARNING]
+>
+> Notar que el espacio reservado para código del kernel depende de el tamaño del
+> código y existen páginas reservadas que podrían ser pisadas si crece mucho.
+>
+> Esto también decidimos ignorarlo.
 
 ##### Función `mmu_init`
 
