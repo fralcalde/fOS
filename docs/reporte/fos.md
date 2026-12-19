@@ -83,7 +83,6 @@ caracteres a cada sección de la pantalla. Pero claramente, si la pantalla tiene
 muchos caracteres, el stack puede desbordar. Por lo tanto ahora se reserva un
 espacio de memoria del tamaño deseado y se pasa un puntero a los datos.
 - El usuario puede seleccionar tareas de forma Round-Robin con `<Tab>`.
-- El kernel puede ejecutar "tareas de kernel".
 
 ### Organización de archivos del proyecto
 
@@ -172,12 +171,12 @@ una tarea de usuario de alguna forma específica.
 
 #### `src/tareas`
 
+Tareas originales desarrolladas, por la cátedra o por mí, para el kernel de la
+cátedra.
+
 > [!NOTE]
 > Este directorio no cumple ningún propósito en el proyecto mas que haber sido
 > referencias para ayudarme durante el desarrollo.
-
-Tareas originales desarrolladas, por la cátedra o por mí, para el kernel de la
-cátedra.
 
 #### `src/utasks`
 
@@ -336,7 +335,7 @@ Con estos datos el bootloader se encarga de preparar el CPU y lo devuelve en el
 
 A20 enabled. CR0.PG cleared. CR0.PE enabled.
 
-Con esto hecho, se carga la GDT, se realiza el `ljmp` a la etiqueta
+Con esto hecho, se carga la GDT, se realiza el `jmp far` a la etiqueta
 `modo_protegido`, se inicializan los registros de segmento, se inicializa el
 stack de kernel y se salta a `cmain` en `src/kernel.c`.
 
