@@ -51,6 +51,7 @@ extern int errno;
 //
 // - https://github.com/torvalds/linux/blob/v2.6.12/include/asm-i386/unistd.h
 // - https://gcc.gnu.org/onlinedocs/gcc/Simple-Constraints.html
+// - https://gcc.gnu.org/onlinedocs/gcc/Machine-Constraints.html
 #define _syscall0(ret_t, name)                                                 \
   ret_t syscall_##name(void) {                                                 \
     long __res;                                                                \
