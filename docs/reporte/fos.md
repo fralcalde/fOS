@@ -894,7 +894,7 @@ O sea, 4 KB. Y en 4 KB hay 4096 bytes o 32768 bits. Por lo tanto, se proveen
 
 > [!WARNING]
 >
-> Notar que según el [mapa de memoria](#gráfico-4-mapa-de-memoria) las páginas
+> Notar que según el [mapa de memoria](#gráfico-5-mapa-de-memoria) las páginas
 > libres de kernel comienzan en la dirección 0x1_000_000, entonces, el bitmap de
 > kernel puede seleccionar desde 0x1_000_000 hasta 0x9_000_000. Lo cual es mayor
 > 0x4_000_000 (Donde comienzan las páginas libres de usuario).
@@ -1060,7 +1060,7 @@ void mmu_pffree(task_id_t task_id, vaddr_t virt) {
 
 #### Posibles mejoras
 
-1. Muchas partes del kernel aun utilizan regiones de memoria mapeadas
+1. Muchas partes del kernel aún utilizan regiones de memoria mapeadas
 estáticamente porque así era diseñado el kernel de AyOC2. Aquí se podría
 utilizar el mapa de memoria que entrega el bootloader.
 
@@ -1094,11 +1094,166 @@ deberían recibirlo por parámetro.
 
 #### Descripción
 
+La capa de syscalls provee a las tareas de usuario funciones para interactuar
+con el kernel, requerir o liberar recursos, leer o escribir archivos y disparar
+tareas nuevas o finalizar su propia ejecución.
+
+Causan un cambio de privilegio al ring 0 en el procesador, mientras que las
+tareas se ejecutan en el ring 3, completamente aisladas en su espacio de
+memoria.
+
 #### Decisiones de diseño
+
+En el kernel de AyOC2 cada syscall era asignada a un número de entrada de la
+tabla de descriptores de interrupción (IDT) del procesador. Pero un simple
+vistazo curioso a la lista de syscalls de un sistema operativo de uso general
+como Linux (`man 2 syscalls`) dispara la siguiente pregunta: _¿Cómo es posible?
+Si el procesador solo tiene 256 interrupciones posibles... ¡Y además solo 224 de
+ellas están disponibles para uso externo!_
+
+Otro vistazo curioso soluciona este dilema. Pero ésta vez es al código fuente de
+Linux. Hace veintidós años Linus Torvalds subió 6 millones de líneas de código a
+github, entre las cuales en el archivo [`unistd.h`](https://github.com/torvalds/linux/blame/v2.6.12/include/asm-i386/unistd.h)
+se encuentra la respuesta.
+
+Así que se eligió pararse sobre los hombros de los gigantes y copiar la técnica.
+Sin olvidar estudiarla para poder entenderla y utilizarla correctamente.
+
+La solución es utilizar un solo vector de interrupción. En este caso el 0x80
+(128). Además se define una tabla que asigna un número a cada syscall posible
+en nuestro sistema. Por ejemplo:
+
+|Número|Syscall|
+|------|-------|
+| 0    | reboot|
+| 1    | mmap  |
+| 2    | munmap|
+
+Y definir un órden de asignación de los parámetros de la syscall a los registros
+disponibles en el procesador. El órden es:
+
+1. `eax` es el número de syscall.
+2. `ebx` es el primer parámetro.
+3. `ecx` es el segundo parámetro.
+4. `edx` es el tercer parámetro.
+5. `esi` es el cuarto parámetro.
+6. `edi` es el quinto parámetro.
+7. `ebp` es el sexto parámetro. (Si, el base pointer. Hay un truco escondido aca).
+
+Siguiendo este protocolo, las tareas pueden realizar system calls de hasta
+seis parámetros (Aún no conozco un caso que requiera mas) y el kernel los
+interpreta según el contenido del registro `eax`.
 
 #### Implementación
 
+El kernel tiene definidas las siguientes syscalls en `src/unistd.h`.
+
+> [!NOTE]
+>
+> "unistd" significa "Unix Standard". Se utilizó el mismo nombre aunque el
+> kernel no necesariamente siga el estandar.
+
+|Número|Syscall|
+|------|-------|
+| 0    | reboot|
+| 1    | mmap  |
+| 2    | munmap|
+| 3    | open  |
+| 4    | read  |
+| 5    | write |
+| 6    | close |
+| 7    | stat  |
+| 8    | fstat |
+| 9    | execve|
+| 10   | exit  |
+
+Implementadas con macros dependientes de la cantidad de parámetros.
+
+- `_syscall0`
+- `_syscall1`
+- `_syscall2`
+- `_syscall3`
+- `_syscall4`
+- `_syscall5`
+- `_syscall6`
+
+Ejemplo `_syscall3` en `src/unistd.h`:
+
+```C
+#define _syscall3(ret_t, name, arg1_t, arg1, arg2_t, arg2, arg3_t, arg3)       \
+  ret_t syscall_##name(arg1_t arg1, arg2_t arg2, arg3_t arg3) {                \
+    long __res;                                                                \
+    __asm__ volatile("int $0x80"                                               \
+                     : "=a"(__res)                                             \
+                     : "0"(__NR_##name), "b"((arg1_t)(arg1)),                  \
+                       "c"((arg2_t)(arg2)), "d"((arg3_t)(arg3)));              \
+    __syscall_return(ret_t, __res);                                            \
+  }
+```
+
+Y en `src/unistd.c`:
+
+```C
+_syscall3(int, read, size_t, fd, void *, buf, size_t, count);
+```
+
+##### Interrupción 128 (`0x80`)
+
+`src/isr.asm`:
+
+```asm
+; Entry for all syscalls
+global _isr128
+_isr128:
+ pushad
+ push ebp
+ push edi
+ push esi
+ push edx
+ push ecx
+ push ebx
+ push eax
+ call syscall_handler
+ add esp, 4 * 7 ; Unstack all the syscall_handler arguments
+ mov [esp + offset_EAX], eax ; overwrite eax in stack
+ popad
+ iret
+```
+
+##### Función `syscall_handler`
+
+`src/syscalls.c`:
+
+```C
+long syscall_handler(long sysc_nr, long arg1, long arg2, long arg3, long arg4,
+                     long arg5, long arg6) {
+  long __res = 0;
+
+  switch (sysc_nr) {
+  case __NR_reboot:
+    kassert(false, "Syscall: reboot not supported yet. Crazy I know.");
+    break;
+
+  // syscall mmap
+  // Using this version of the syscall:
+  //  void *mmap(size_t length);
+  // arg1: size_t length
+  case __NR_mmap:
+    size_t mmap_bytes = (size_t)arg1;
+    size_t mmap_needed_pages = mmap_bytes / PAGE_SIZE + 1;
+    __res = (long)mmu_pfalloc(current_task, mmap_needed_pages);
+    break;
+  :
+  :
+```
+
 #### _Referencias_
+
+- Intel manual Vol 1 Table 6-1. Exceptions and Interrupts
+- Manual de Linux `man 2 syscalls`
+- [Linux v2.6.12: unistd.h](https://github.com/torvalds/linux/blame/v2.6.12/include/asm-i386/unistd.h)
+- [Manual de GCC: Simple Constraints](https://gcc.gnu.org/onlinedocs/gcc/Simple-Constraints.html)
+- [Manual de GCC: Machine Constraints](https://gcc.gnu.org/onlinedocs/gcc/Machine-Constraints.html)
 
 ---
 
