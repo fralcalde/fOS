@@ -210,7 +210,7 @@ size_t end_utask(task_id_t task_id) {
   size_t start = 1;
   size_t vbitpos = bitmap_search(bmp, true, start, PAGE_SIZE);
   while (vbitpos != BITMAP_BIT_NOT_FOUND) {
-    vaddr_t virt = vbitpos * PAGE_SIZE + TASK_DATA_PAGES_START;
+    vaddr_t virt = vbitpos * PAGE_SIZE + USER_FREE_PAGES_START;
     mmu_pffree(task_id, virt);
     vbitpos = bitmap_search(bmp, true, vbitpos, PAGE_SIZE);
   }

@@ -71,7 +71,7 @@ void cmain() {
   // 	1. Initialize the VFS structures. (Which we did earlier.)
   // 	2. Update the driver's fs_start variable so it knows where to look for.
   module_t *ramdisk_mod = get_module_by_type(RAMDISK);
-  kprintf("Initramfs loaded at: 0x%x\n", (void *)ramdisk_mod);
+  kprintf("Initramfs loaded at: 0x%x\n", (void *)ramdisk_mod->mod_start);
   ustar_fs_init(ramdisk_mod->mod_start);
 
   jump_to_idle_task();

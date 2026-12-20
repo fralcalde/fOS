@@ -374,14 +374,14 @@ void *mmu_pfalloc(task_id_t task_id, size_t pages) {
     paddr_t paddr = (paddr_t)mmu_upfalloc(1);
 
     // Compute the virtual address for selected page.
-    vaddr_t vaddr = (vbitpos + i) * PAGE_SIZE + TASK_DATA_PAGES_START;
+    vaddr_t vaddr = (vbitpos + i) * PAGE_SIZE + USER_FREE_PAGES_START;
 
     // Map the selected pages
     mmu_map_page(cr3, vaddr, paddr, MMU_P | MMU_W | MMU_U);
   }
 
   tb->used_pages += pages;
-  return (void *)(vbitpos * PAGE_SIZE + TASK_DATA_PAGES_START);
+  return (void *)(vbitpos * PAGE_SIZE + USER_FREE_PAGES_START);
 }
 
 /**

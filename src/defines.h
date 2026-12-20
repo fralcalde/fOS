@@ -129,7 +129,6 @@ MMU_ENTRY_PADDR(X) devuelve la dirección física de la base de un page frame o
 #define TASK_CODE_PAGES 2
 #define TASK_STACK_BASE 0x08003000
 #define TASK_SHARED_PAGE 0x08003000
-#define TASK_DATA_PAGES_START USER_FREE_PAGES_START
 
 // direccion virtual de memoria compartida on demand
 #define ON_DEMAND_MEM_START_VIRTUAL 0x07000000
@@ -149,7 +148,7 @@ MMU_ENTRY_PADDR(X) devuelve la dirección física de la base de un page frame o
 #define USER_PAGE_BITMAP (0x00029000)
 
 // Direccion virtual para bitmap de tareas
-#define TASK_BITMAP_VADDR (TASK_DATA_PAGES_START)
+#define TASK_BITMAP_VADDR (USER_FREE_PAGES_START)
 
 /* Task switching defines */
 /* -------------------------------------------------------------------------- */
