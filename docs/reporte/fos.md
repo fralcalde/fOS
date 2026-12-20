@@ -870,7 +870,7 @@ Para liberar páginas se espera como parámetro el identificador único de la ta
 y la dirección virtual de la página. En este caso no devuelve nada.
 
 Notar que en el caso de liberar, la MMU espera que si la tarea mapeó múltiples
-páginas, se deben liberar una por una.
+páginas, las libere una por una.
 
 > [!WARNING]
 >
@@ -885,7 +885,7 @@ páginas, se deben liberar una por una.
 
 En la implementación los bitmaps de páginas libres ocupan una página cada uno.
 O sea, 4 KB. Y en 4 KB hay 4096 bytes o 32768 bits. Por lo tanto, se proveen
-32768 páginas de memoria dinámica. Eso equivale a 128 MB (megabytes).
+32768 páginas de memoria dinámica. Eso equivale a 128 MiB (megabytes).
 
 `4096 byte * 8 bit/byte = 32768 bit => 32768 page`
 
