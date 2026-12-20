@@ -175,7 +175,7 @@ Tareas originales desarrolladas, por la cátedra o por mí, para el kernel de la
 cátedra.
 
 > [!NOTE]
-> Este directorio no cumple ningún propósito en el proyecto mas que haber sido
+> Este directorio no cumple ningún propósito en el proyecto más que haber sido
 > referencias para ayudarme durante el desarrollo.
 
 #### `src/utasks`
@@ -216,7 +216,7 @@ práctica yo no tengo una lectora de diskettes.
 
 Por lo tanto se tomó la decisión de seguir la especificación Multiboot2 para
 lograr bootearlo desde un USB con GRUB. Y esto además soluciona el punto 2 ya
-que se puede incluir modulos de booteo.
+que se puede incluir módulos de booteo.
 
 Agrego que la especificación posee una sección de [motivaciones](https://www.gnu.org/software/grub/manual/multiboot2/multiboot.html#Motivation) con buenos puntos.
 Entre ellos destaco:
@@ -242,7 +242,7 @@ Lo malo de esta decisión es que pasó la implementación de booteo, que es gran
 parte de la materia, a un programa que no desarrollé yo mismo (GRUB). De todos
 modos, el trabajo práctico lo aprobé. Eso demuestra que lo supe hacer en el
 momento de la calificación y ahora lo que deseo es extender mi kernel para
-aprender mas allá del alcance de la materia.
+aprender más allá del alcance de la materia.
 
 #### Implementación
 
@@ -395,7 +395,7 @@ componen el fOS en el siguiente orden:
 7. Tareas
 8. IDT
 9. PIC
-10. Modulos de booteo (solo el ramdisk por ahora).
+10. Módulos de booteo (solo el ramdisk por ahora).
 
 Y saltaremos a la tarea IDLE.
 
@@ -464,7 +464,7 @@ manejar el bucle de ejecución de tareas, de enviar el input de usuario a la
 tarea seleccionada, de dibujar en pantalla el output de la tarea seleccionada y
 de mantener la tabla de **task blocks** que contienen datos de cada tarea.
 
-En el caso de fOS el scheduler puede ser considerado parte del modulo de
+En el caso de fOS el scheduler puede ser considerado parte del módulo de
 tareas por su dependencia directa con las estructuras de datos y su pequeño
 alcance.
 
@@ -489,7 +489,7 @@ entendimiento de ese sistema operativo. A cada paso consultaba los manuales (Por
 ejemplo: `man 2 open`), foros y artículos en internet, el chat de Telegram de
 Linux de la facultad y eventualmente el código fuente de Linux.
 
-Juntando todas éstas ideas, se crea una estructura que representa una tarea en
+Juntando todas estas ideas, se crea una estructura que representa una tarea en
 el kernel (`task_block`) y se crea una tabla que contiene todas las tareas
 creadas.
 
@@ -551,7 +551,7 @@ necesarias para ejecutarla y finalmente se habilite la tarea con
 `sched_enable_task`.
 
 Se puede ver un ejemplo en [`launch_elf`](../../src/elf/elf.c) y
-[`ktask_launch_shell`](../../src/elf/elf.c).
+[`ktask_launch_shell`](../../src/ktasks/ktask_test.c).
 
 ##### Función `create_user_task`
 
@@ -756,7 +756,7 @@ Para poder seleccionar una tarea, se define una variable `selected_task` y se
 ejecuta la función `tasks_input_process` en cada interrupción de teclado. Si la
 tecla apretada es `<Tab>` se incrementa `selected_task` en uno y se corre el
 puntero de lectura del standard output al comienzo para que durante la próxima
-ejecución de `tasks_update_screen` se utilize la pantalla completa.
+ejecución de `tasks_screen_update` se utilize la pantalla completa.
 Finalmente, se actualiza el buffer interno de eventos del controlador de
 teclado.
 
@@ -814,7 +814,7 @@ ellas.
 
 3. Al cambiar de tarea seleccionada se lee mucho contenido del standard output
 y probablemente impacte el rendimiento. Se puede implementar una función que
-calcule el offset justo para utilizar toda la pantalla, y nada mas.
+calcule el offset justo para utilizar toda la pantalla, y nada más.
 
 #### _Referencias_
 
@@ -840,10 +840,10 @@ usuario. En cada una de esas secciones existe una región de páginas libres par
 utilizar a demanda.
 
 Pero el kernel de AyOC2 mantenía un puntero a la dirección de "la última página
-libre", el cual incrementaba en cada pedido. Ésto claramente falla cuando
+libre", el cual incrementaba en cada pedido. Esto claramente falla cuando
 desbordamos la variable y retornamos al comienzo. Incluso si tuvieramos el
 cuidado de no escribir sobre las páginas de código, ya no recordaríamos qué
-paginas están ocupadas. Por lo tanto, se decide descartar éste método.
+paginas están ocupadas. Por lo tanto, se decide descartar este método.
 
 Se elige, en cambio, realizar el seguimiento de páginas libres a partir de
 bitmaps. Cada bit seteado representa una página ocupada y cada bit limpio
@@ -867,7 +867,7 @@ contiguas en espacio virtual, pero no necesariamente en espacio físico. Y
 devuelve un puntero al comienzo de la primera página.
 
 Para liberar páginas se espera como parámetro el identificador único de la tarea
-y la dirección virtual de la página. En éste caso no devuelve nada.
+y la dirección virtual de la página. En este caso no devuelve nada.
 
 Notar que en el caso de liberar, la MMU espera que si la tarea mapeó múltiples
 páginas, se deben liberar una por una.
@@ -909,7 +909,7 @@ O sea, 4 KB. Y en 4 KB hay 4096 bytes o 32768 bits. Por lo tanto, se proveen
 
 ##### Función `mmu_init`
 
-Ésta es la función llamada por `kernel.c` al momento de iniciar la MMU. Se
+Esta es la función llamada por `kernel.c` al momento de iniciar la MMU. Se
 encarga de inicializar el directorio de páginas del kernel, de habilitar la
 paginación y preparar los bitmaps de páginas libres.
 
@@ -931,7 +931,7 @@ Son las funciones que escriben directamente a los directorios de páginas.
 `mmu_map_page` mapea una dirección virtual con una física con atributos dados.
 `mmu_unmap_page` limpia el mapeo de la tabla de páginas, si existía.
 
-Éstas funciones impactan fuertemente el rendimiento del sistema ya que invalidan
+Estas funciones impactan fuertemente el rendimiento del sistema ya que invalidan
 todo el translation lookaside buffer (TLB) cada vez que son llamadas.
 
 ##### Función `mmu_kpfalloc`
@@ -940,7 +940,7 @@ Kernel page frame allocator.
 
 Dado un número de páginas, busca una secuencia de esa cantidad de páginas libres
 contiguas en el bitmap de área kernel, las reserva y devuelve la dirección
-física de la primer página.
+física de la primera página.
 
 ```C
 paddr_t mmu_kpfalloc(size_t pages) {
@@ -963,7 +963,7 @@ User page frame allocator.
 
 Dado un número de páginas, busca una secuencia de esa cantidad de páginas libres
 contiguas en el bitmap de área de usuario, las reserva y devuelve la dirección
-física de la primer página.
+física de la primera página.
 
 ```C
 paddr_t mmu_upfalloc(size_t pages) {
@@ -984,9 +984,9 @@ paddr_t mmu_upfalloc(size_t pages) {
 
 Page frame allocator.
 
-Dada una tarea `task_id` y un número de páginas `n`, búsca una secuencia de `n`
+Dada una tarea `task_id` y un número de páginas `n`, busca una secuencia de `n`
 páginas libres contiguas en el bitmap de espacio virtual de la tarea `task_id`.
-Luego por cada dirección virtual de página mapea la primer página libre en el
+Luego por cada dirección virtual de página mapea la primera página libre en el
 área de usuario.
 
 ```C
@@ -1066,19 +1066,19 @@ utilizar el mapa de memoria que entrega el bootloader.
 2. Evitar refrescar el TLB entero cada vez que se mapea o desmapea una página.
 
 3. Implementar el allocator de K&R que se implementó para la mini-libc de tareas
-de usuario, pero para uso interno del kernel. Permitiendo un uso mas eficiente
+de usuario, pero para uso interno del kernel. Permitiendo un uso más eficiente
 de la memoria.
 
 4. Utilizar spinlocks, semáforos y otras estructuras defensivas para los
 accesos a las estructuras, cómo los bitmaps.
 
-5. No dividir mas entre páginas de kernel y de usuario. La MMU podría seguirlas
+5. No dividir más entre páginas de kernel y de usuario. La MMU podría seguirlas
 mezcladas.
 
 6. La función del bitmap de espacio virtual puede ser cumplida por el page
 directory y las page tables. Liberando al menos una página por tarea.
 
-7. Pobre encapsulamiento. Las funciónes `mmu_pfalloc` y `mmu_pffree` no deberían
+7. Pobre encapsulamiento. Las funciones `mmu_pfalloc` y `mmu_pffree` no deberían
 tener que buscar el CR3 y el bitmap de tarea en el módulo de tareas. Si no, que
 deberían recibirlo por parámetro.
 
@@ -1110,7 +1110,7 @@ como Linux (`man 2 syscalls`) dispara la siguiente pregunta: _¿Cómo es posible
 Si el procesador solo tiene 256 interrupciones posibles... ¡Y además solo 224 de
 ellas están disponibles para uso externo!_
 
-Otro vistazo curioso soluciona este dilema. Pero ésta vez es al código fuente de
+Otro vistazo curioso soluciona este dilema. Pero esta vez es al código fuente de
 Linux. Hace veintidós años Linus Torvalds subió 6 millones de líneas de código a
 github, entre las cuales en el archivo [`unistd.h`](https://github.com/torvalds/linux/blame/v2.6.12/include/asm-i386/unistd.h)
 se encuentra la respuesta.
@@ -1128,8 +1128,8 @@ en nuestro sistema. Por ejemplo:
 | 1    | mmap  |
 | 2    | munmap|
 
-Y definir un órden de asignación de los parámetros de la syscall a los registros
-disponibles en el procesador. El órden es:
+Y definir un orden de asignación de los parámetros de la syscall a los registros
+disponibles en el procesador. El orden es:
 
 1. `eax` es el número de syscall.
 2. `ebx` es el primer parámetro.
@@ -1140,7 +1140,7 @@ disponibles en el procesador. El órden es:
 7. `ebp` es el sexto parámetro. (Si, el base pointer. Hay un truco escondido aca).
 
 Siguiendo este protocolo, las tareas pueden realizar system calls de hasta
-seis parámetros (Aún no conozco un caso que requiera mas) y el kernel los
+seis parámetros (Aún no conozco un caso que requiera más) y el kernel los
 interpreta según el contenido del registro `eax`.
 
 #### Implementación
@@ -1285,18 +1285,18 @@ Es importante destacar que un archivo puede tener diferentes file descriptors
 para la tarea y para el VFS. O sea, el módulo de tareas le asigna un file
 descriptor específico de la tarea a un file descriptor devuelto por el VFS.
 
-##### Gráfico 6: Diagrama de VFS
+##### Gráfico 7: Diagrama de VFS
 
 ![Diagrama de VFS](../../img/vfs_diagram.svg)
 
 #### Implementación
 
-El VFS al [iniciar](#función-vfsinit) carga el mountpoint principal en el path `/`. Luego monta
+El VFS al [iniciar](#función-vfs_init) carga el mountpoint principal en el path `/`. Luego monta
 el teclado y la pantalla en las direcciones `/dev/keyboard` y `/dev/terminal`.
 Además se monta en `/initramdisk` el módulo de arranque con los archivos de la
 carpeta `initramfs`.
 
-Al montar se [mapean]() las funciones que deben ser utilizadas para todos los
+Al montar se [mapean](#función-vfs_mount) las funciones que deben ser utilizadas para todos los
 archivos dentro de ese mountpoint.
 
 ##### struct `mountpoint_t`
