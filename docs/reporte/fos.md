@@ -1260,9 +1260,138 @@ long syscall_handler(long sysc_nr, long arg1, long arg2, long arg3, long arg4,
 
 #### Descripción
 
+El sistema virtual de archivos provee una abstracción de la implementación
+específica de cada archivo real. Esto permite al kernel manipular todos los
+archivos utilizando la misma interfaz sin preocuparse por detalles internos. Por
+ejemplo, un archivo en memoria es utilizado con las mismas funciones del VFS que
+un archivo en disco o un dispositivo como el teclado.
+
 #### Decisiones de diseño
 
+El VFS es conformado por una interfaz de funciones de manipulación de archivos,
+una tabla de "_dispositivos montados_" (mountpoints) y una tabla de archivos
+abiertos.
+
+Los mountpoints son estructuras de datos que conectan el archivo a la
+implementación específica de su dispositivo. Esto se logra con punteros a las
+funciones específicas de los controladores de cada dispositivos. Y las funciones
+de la interfaz del VFS solo pasan los contenidos de los pedidos.
+
+Los archivos son identificados con una estructura llamada "file descriptor",
+aunque también se utiliza ese nombre para referirse a la posición en la tabla
+de archivos abiertos.
+
+Es importante destacar que un archivo puede tener diferentes file descriptors
+para la tarea y para el VFS. O sea, el módulo de tareas le asigna un file
+descriptor específico de la tarea a un file descriptor devuelto por el VFS.
+
+##### Gráfico 6: Diagrama de VFS
+
+![Diagrama de VFS](../../img/vfs_diagram.svg)
+
 #### Implementación
+
+El VFS al [iniciar](#función-vfsinit) carga el mountpoint principal en el path `/`. Luego monta
+el teclado y la pantalla en las direcciones `/dev/keyboard` y `/dev/terminal`.
+Además se monta en `/initramdisk` el módulo de arranque con los archivos de la
+carpeta `initramfs`.
+
+Al montar se [mapean]() las funciones que deben ser utilizadas para todos los
+archivos dentro de ese mountpoint.
+
+##### struct `mountpoint_t`
+
+```C
+typedef struct {
+  char fs_type[VFS_TYPE_LENGTH];
+  char device[VFS_PATH_LENGTH]; // Never used... Maybe some day :)
+  char mountpoint[VFS_PATH_LENGTH];
+  fs_operations_t *operations;
+} mountpoint_t;
+```
+
+##### struct `fs_operations_t`
+
+Las posibles operaciones de archivos. Esta estructura son todos los punteros
+a las implementaciones específicas.
+
+```C
+typedef struct {
+  int (*open)(const char *path, int flags, ...);
+  int (*close)(int file_desriptor);
+  size_t (*read)(int file_descriptor, void *read_buffer, size_t nbytes);
+  size_t (*write)(int file_descriptor, const void *write_buffer, size_t nbytes);
+  size_t (*lseek)(int file_descriptor, int offset, int whence);
+  void (*stat)(const char *path, stat_t *statbuf);
+  void (*fstat)(int file_descriptor, stat_t *statbuf);
+} fs_operations_t;
+```
+
+##### struct `file_descriptor_t`
+
+```C
+typedef struct file_descriptor_t {
+  vfs_fd_status status;           ///< Is this slot FREE or USED?
+  int fs_file_id;                 ///< id in the specific impl of the FS.
+  uint32_t flags;                 ///< File mode flags.
+  mountpoint_t *mountpoint;       ///< The mountpoint it belongs to.
+  char filename[VFS_PATH_LENGTH]; ///< The complete PATH of the file.
+  size_t buf_read_pos;            ///< Position of the read pointer in the file.
+  size_t buf_write_pos; ///< Position of the write pointer in the file.
+  size_t file_size;     ///< File size.
+} file_descriptor_t;
+```
+
+##### Función `vfs_init`
+
+```C
+void vfs_init() {
+  mountpoints = mmu_kmalloc(MAX_MOUNTPOINTS * sizeof(mountpoint_t));
+  memset(mountpoints, 0, MAX_MOUNTPOINTS * sizeof(mountpoint_t));
+
+  // Initialize devices
+  vfs_mount("ignored", MP_KEYB_PATH, MP_KEYB_FSTYPE);
+  vfs_mount("ignored", MP_TERMINAL_PATH, MP_TERMINAL_FSTYPE);
+  // Initialize the main file system.
+  vfs_mount("ignored", "/", "ramfs");
+  // Initialize the ramdisk.
+  vfs_mount("ignored", MP_INITRAMDISK_PATH, MP_INITRAMDISK_FSTYPE);
+  // Initialize all vfs file_descriptors.
+  memset(vfs_open_files, 0, MAX_OPENED_FILES * sizeof(file_descriptor_t));
+  :
+  :
+}
+```
+
+##### Función `vfs_mount`
+
+```C
+int vfs_mount(char *device, char *target, char *fs_type) {
+:
+:
+  if (strcmp(fs_type, "ramfs") == 0) {
+    mountpoints[i].operations->open = &ramfs_open;
+    mountpoints[i].operations->read = &ramfs_read;
+    mountpoints[i].operations->write = &ramfs_write;
+    mountpoints[i].operations->close = &ramfs_close;
+    mountpoints[i].operations->lseek = &ramfs_lseek;
+    mountpoints[i].operations->stat = &ramfs_stat;
+    mountpoints[i].operations->fstat = &ramfs_fstat;
+  }
+
+  if (strcmp(fs_type, "ustar") == 0) {
+    mountpoints[i].operations->open = &ustar_open;
+    mountpoints[i].operations->read = &ustar_read;
+    mountpoints[i].operations->write = &ustar_write;
+    mountpoints[i].operations->close = &ustar_close;
+    mountpoints[i].operations->lseek = NULL;
+    mountpoints[i].operations->stat = &ustar_stat;
+    mountpoints[i].operations->fstat = &ustar_fstat;
+  }
+
+:
+:
+```
 
 #### _Referencias_
 
