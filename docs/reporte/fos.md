@@ -180,7 +180,7 @@ cátedra.
 
 #### `src/utasks`
 
-Tareas de usuario y su "librería estandar de C" en `src/utasks/lib`.
+Tareas de usuario y su "librería estándar de C" en `src/utasks/lib`.
 
 ---
 
@@ -494,11 +494,11 @@ el kernel (`task_block`) y se crea una tabla que contiene todas las tareas
 creadas.
 
 La estructura debe poseer la información necesaria para saber si la tarea debe
-ser ejecutada, saber que recursos está utilizando y poseer campos indispensables
+ser ejecutada, saber qué recursos está utilizando y poseer campos indispensables
 por implementación como el CR3.
 
 Luego el scheduler consultará la tabla de tareas por sus estados, de esta forma
-sabiendo cuales ejecutar.
+sabiendo cuáles ejecutar.
 
 #### Implementación
 
@@ -542,11 +542,11 @@ realiza los siguientes pasos:
 5. Se crea una entrada de TSS con el CR3 y la dirección virtual de comienzo del
 código.
 6. Se completa el task block con la información de la nueva tarea.
-7. Se inicializa los archivos por defecto, standard input y standard output.
+7. Se inicializan los archivos por defecto, standard input y standard output.
 
 Y se retorna el identificador de la tarea.
 
-Luego de crear la tarea se espera que se mapee en memoria todas las secciones
+Luego de crear la tarea se espera que se mapeen en memoria todas las secciones
 necesarias para ejecutarla y finalmente se habilite la tarea con
 `sched_enable_task`.
 
@@ -756,7 +756,7 @@ Para poder seleccionar una tarea, se define una variable `selected_task` y se
 ejecuta la función `tasks_input_process` en cada interrupción de teclado. Si la
 tecla apretada es `<Tab>` se incrementa `selected_task` en uno y se corre el
 puntero de lectura del standard output al comienzo para que durante la próxima
-ejecución de `tasks_screen_update` se utilize la pantalla completa.
+ejecución de `tasks_screen_update` se utilice la pantalla completa.
 Finalmente, se actualiza el buffer interno de eventos del controlador de
 teclado.
 
@@ -806,9 +806,9 @@ virtuales.
 #### Posibles mejoras
 
 1. Capacidad de bloquear ejecución de tareas con un nuevo estado `TASK_BLOCKED`
-para situaciones donde debemos esperar que los recursos esten disponibles.
+para situaciones donde debemos esperar que los recursos estén disponibles.
 
-2. Estructura de arbol de tareas. Una tarea podría disparar muchas subtareas de
+2. Estructura de árbol de tareas. Una tarea podría disparar muchas subtareas de
 las cuales espera valores de retorno. Hoy en día no existe comunicación entre
 ellas.
 
@@ -841,9 +841,9 @@ utilizar a demanda.
 
 Pero el kernel de AyOC2 mantenía un puntero a la dirección de "la última página
 libre", el cual incrementaba en cada pedido. Esto claramente falla cuando
-desbordamos la variable y retornamos al comienzo. Incluso si tuvieramos el
+desbordamos la variable y retornamos al comienzo. Incluso si tuviéramos el
 cuidado de no escribir sobre las páginas de código, ya no recordaríamos qué
-paginas están ocupadas. Por lo tanto, se decide descartar este método.
+páginas están ocupadas. Por lo tanto, se decide descartar este método.
 
 Se elige, en cambio, realizar el seguimiento de páginas libres a partir de
 bitmaps. Cada bit seteado representa una página ocupada y cada bit limpio
@@ -894,15 +894,15 @@ O sea, 4 KB. Y en 4 KB hay 4096 bytes o 32768 bits. Por lo tanto, se proveen
 > [!WARNING]
 >
 > Notar que según el [mapa de memoria](#gráfico-5-mapa-de-memoria) las páginas
-> libres de kernel comienzan en la dirección 0x1_000_000, entonces, el bitmap de
-> kernel puede seleccionar desde 0x1_000_000 hasta 0x9_000_000. Lo cual es mayor
-> 0x4_000_000 (Donde comienzan las páginas libres de usuario).
+> libres de kernel comienzan en la dirección 0x100_000, entonces, el bitmap de
+> kernel puede seleccionar desde 0x100_000 hasta 0x8_100_000. Lo cual es mayor
+> que 0x4_000_000 (Donde comienzan las páginas libres de usuario).
 >
 > Por ahora, lo ignoramos.
 
 > [!WARNING]
 >
-> Notar que el espacio reservado para código del kernel depende de el tamaño del
+> Notar que el espacio reservado para código del kernel depende del tamaño del
 > código y existen páginas reservadas que podrían ser pisadas si crece mucho.
 >
 > Esto también decidimos ignorarlo.
@@ -1070,7 +1070,7 @@ de usuario, pero para uso interno del kernel. Permitiendo un uso más eficiente
 de la memoria.
 
 4. Utilizar spinlocks, semáforos y otras estructuras defensivas para los
-accesos a las estructuras, cómo los bitmaps.
+accesos a las estructuras, como los bitmaps.
 
 5. No dividir más entre páginas de kernel y de usuario. La MMU podría seguirlas
 mezcladas.
@@ -1079,7 +1079,7 @@ mezcladas.
 directory y las page tables. Liberando al menos una página por tarea.
 
 7. Pobre encapsulamiento. Las funciones `mmu_pfalloc` y `mmu_pffree` no deberían
-tener que buscar el CR3 y el bitmap de tarea en el módulo de tareas. Si no, que
+tener que buscar el CR3 y el bitmap de tarea en el módulo de tareas. Sino, que
 deberían recibirlo por parámetro.
 
 #### _Referencias_
@@ -1137,7 +1137,7 @@ disponibles en el procesador. El orden es:
 4. `edx` es el tercer parámetro.
 5. `esi` es el cuarto parámetro.
 6. `edi` es el quinto parámetro.
-7. `ebp` es el sexto parámetro. (Si, el base pointer. Hay un truco escondido aca).
+7. `ebp` es el sexto parámetro. (Sí, el base pointer. Hay un truco escondido acá).
 
 Siguiendo este protocolo, las tareas pueden realizar system calls de hasta
 seis parámetros (Aún no conozco un caso que requiera más) y el kernel los
@@ -1150,7 +1150,7 @@ El kernel tiene definidas las siguientes syscalls en `src/unistd.h`.
 > [!NOTE]
 >
 > "unistd" significa "Unix Standard". Se utilizó el mismo nombre aunque el
-> kernel no necesariamente siga el estandar.
+> kernel no necesariamente siga el estándar.
 
 |Número|Syscall|
 |------|-------|
@@ -1274,7 +1274,7 @@ abiertos.
 
 Los mountpoints son estructuras de datos que conectan el archivo a la
 implementación específica de su dispositivo. Esto se logra con punteros a las
-funciones específicas de los controladores de cada dispositivos. Y las funciones
+funciones específicas de los controladores de cada dispositivo. Y las funciones
 de la interfaz del VFS solo pasan los contenidos de los pedidos.
 
 Los archivos son identificados con una estructura llamada "file descriptor",
@@ -1318,7 +1318,7 @@ a las implementaciones específicas.
 ```C
 typedef struct {
   int (*open)(const char *path, int flags, ...);
-  int (*close)(int file_desriptor);
+  int (*close)(int file_descriptor);
   size_t (*read)(int file_descriptor, void *read_buffer, size_t nbytes);
   size_t (*write)(int file_descriptor, const void *write_buffer, size_t nbytes);
   size_t (*lseek)(int file_descriptor, int offset, int whence);
@@ -1450,9 +1450,9 @@ cd fOS
 make
 ```
 
-### Todo: ¿Cómo probarlo en hardware real?
+### TODO: ¿Cómo probarlo en hardware real?
 
-Todo: falta el comando dd que hay que correr.
+TODO: falta el comando dd que hay que correr.
 
 1. Si la imagen de disco no fue creada, hacerlo siguiendo los [pasos anteriores](#paso-a-paso).
 2. Copiar la imagen a un dispositivo de almacenamiento USB con `dd`.

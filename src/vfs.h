@@ -88,7 +88,7 @@ typedef struct file_descriptor_t stat_t; // Forward declaration
  */
 typedef struct {
   int (*open)(const char *path, int flags, ...);
-  int (*close)(int file_desriptor);
+  int (*close)(int file_descriptor);
   size_t (*read)(int file_descriptor, void *read_buffer, size_t nbytes);
   size_t (*write)(int file_descriptor, const void *write_buffer, size_t nbytes);
   size_t (*lseek)(int file_descriptor, int offset, int whence);
