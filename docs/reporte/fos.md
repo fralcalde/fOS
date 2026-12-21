@@ -1246,6 +1246,11 @@ long syscall_handler(long sysc_nr, long arg1, long arg2, long arg3, long arg4,
   :
 ```
 
+#### Posibles mejoras
+
+- Validación de los parámetros recibidos. Matar la tarea si los contenidos de
+las llamadas no son correctos o devolver códigos de error.
+
 #### _Referencias_
 
 - Intel manual Vol 1 Table 6-1. Exceptions and Interrupts
@@ -1275,7 +1280,7 @@ abiertos.
 Los mountpoints son estructuras de datos que conectan el archivo a la
 implementación específica de su dispositivo. Esto se logra con punteros a las
 funciones específicas de los controladores de cada dispositivo. Y las funciones
-de la interfaz del VFS solo pasan los contenidos de los pedidos.
+de la interfaz del VFS solo distribuyen los contenidos de los pedidos.
 
 Los archivos son identificados con una estructura llamada "file descriptor",
 aunque también se utiliza ese nombre para referirse a la posición en la tabla
@@ -1285,19 +1290,40 @@ Es importante destacar que un archivo puede tener diferentes file descriptors
 para la tarea y para el VFS. O sea, el módulo de tareas le asigna un file
 descriptor específico de la tarea a un file descriptor devuelto por el VFS.
 
+Por ejemplo, el file descriptor 0 de una tarea puede ser el file descriptor 5
+del VFS.
+
 ##### Gráfico 7: Diagrama de VFS
 
 ![Diagrama de VFS](../../img/vfs_diagram.svg)
 
 #### Implementación
 
-El VFS al [iniciar](#función-vfs_init) carga el mountpoint principal en el path `/`. Luego monta
-el teclado y la pantalla en las direcciones `/dev/keyboard` y `/dev/terminal`.
-Además se monta en `/initramdisk` el módulo de arranque con los archivos de la
-carpeta `initramfs`.
+El VFS al [iniciar](#función-vfs_init) carga el mountpoint principal en el path
+`/`. Luego monta el teclado y la pantalla en las direcciones `/dev/keyboard` y
+`/dev/terminal`. Además se monta en `/initramdisk` el módulo de arranque con
+los archivos de la carpeta `initramfs`.
 
 Al montar se [mapean](#función-vfs_mount) las funciones que deben ser utilizadas para todos los
 archivos dentro de ese mountpoint.
+
+Para buscar archivos se utilizan "Paths". Una seguidilla de nombres separados
+por el caracter especial `/`. Solo se aceptan paths completos, o sea, que
+comienzen con el separador. Por ejemplo, `/path/completo`.
+
+Primero se [busca el mountpoint](#función-get_deepest_mounpoint) al que
+pertenece el archivo y luego se pasa el resto del path a la implementación
+específica del sistema de archivos.
+
+Las operaciones implementadas son:
+
+- [open](#función-vfs_open)
+- [read](#función-vfs_read)
+- [write](#función-vfs_write)
+- [close](#función-vfs_close)
+- [lseek](#función-vfs_lseek)
+- [stat](#función-vfs_stat)
+- [fstat](#función-vfs_fstat)
 
 ##### struct `mountpoint_t`
 
@@ -1365,6 +1391,12 @@ void vfs_init() {
 
 ##### Función `vfs_mount`
 
+Dado un tipo de sistema de archivos `fs_type` y un path `target`, crea un
+mountpoint en la tabla de mountpoints y mapea las funciones de la interfaz a las
+funciones del controlador de ese sistema particular.
+
+Devuelve el índice del nuevo mountpoint en la tabla.
+
 ```C
 int vfs_mount(char *device, char *target, char *fs_type) {
 :
@@ -1393,7 +1425,252 @@ int vfs_mount(char *device, char *target, char *fs_type) {
 :
 ```
 
+##### Función `get_deepest_mounpoint`
+
+Dado un path, devuelve un puntero al mounpoint "mas profundo" en la rama
+definida por el path.
+
+```C
+mountpoint_t *get_mountpoint(const char *path) {
+  kassert(path[0] == SEPARATOR, "VFS: No relative paths yet!");
+
+  mountpoint_t *deepest_mountpoint = NULL;
+  size_t longest = 0;
+
+  for (size_t i = 0; i < MAX_MOUNTPOINTS; i++) {
+    mountpoint_t *m = (mountpoints + i);
+    size_t length = strlen(m->mountpoint);
+    char *includes = strstr(path, m->mountpoint);
+
+    if ((includes != NULL) && (length > longest)) {
+      deepest_mountpoint = m;
+      longest = length;
+    }
+  }
+
+  return deepest_mountpoint;
+}
+```
+
+##### Función `vfs_open`
+
+Dado un `path` y `flags`, busca el mountpoint al que pertenece ese path, y llama
+su función `open` con ese `path` y `flags`. Si el controlador devuelve un
+archivo, lo agrega a la [tabla de archivos abiertos](#struct-file_descriptor_t)
+del VFS y devuelve su identificador (file descriptor).
+
+```C
+int vfs_open(const char *path, int flags, ...) {
+  mountpoint_t *mountpoint = get_mountpoint(path);
+  size_t vfs_id = 0;
+
+  kassert(mountpoint != NULL, "VFS: no mountpoint found");
+  kassert(mountpoint->operations != NULL,
+          "VFS: mountpoint with null 'operations' member");
+  kassert(mountpoint->operations->open != NULL,
+          "VFS: mountpoint with NULL function pointer for 'open'");
+
+  char *rel_path = get_specific_fs_path(mountpoint, path);
+
+  int fs_specific_id = mountpoint->operations->open(rel_path, flags);
+  kassert(fs_specific_id != ERROR, "VFS: FS driver returned error");
+
+  // Search for available vfs file descriptor:
+  while (vfs_open_files[vfs_id].status == USED && vfs_id < MAX_OPENED_FILES) {
+    vfs_id++;
+  }
+
+  kassert(vfs_id < MAX_OPENED_FILES, "VFS: Too many opened files.");
+
+  vfs_open_files[vfs_id] = (file_descriptor_t){
+      .status = USED,
+      .flags = flags,
+      .fs_file_id = fs_specific_id,
+      .mountpoint = mountpoint,
+      .buf_read_pos = 0,
+      .buf_write_pos = 0,
+      .file_size = 0,
+  };
+
+  strcpy(vfs_open_files[vfs_id].filename, path);
+
+  return vfs_id;
+}
+```
+
+##### Función `vfs_read`
+
+Dado un file descriptor `vfs_fd_id`, un puntero a un buffer `buf`, y una cantidad
+de bytes `nbytes`, llama la función `read` con el file descriptor específico
+del controlador de archivos y con el mismo `buf` y `nbytes`. Luego actualiza
+los punteros de lectura en la
+[tabla de archivos abiertos](#struct-file_descriptor_t) con la respuesta.
+
+La función específica `read` probablemente copie los contenidos del archivo a el
+buffer `buf`, desde el puntero de lectura hasta `nbytes` o final del archivo.
+Pero no necesariamente. Se debe consultar la implementación específica.
+
+```C
+int vfs_read(size_t vfs_fd_id, void *buf, size_t nbytes) {
+  file_descriptor_t *vfs_fd = &vfs_open_files[vfs_fd_id];
+  int bytes_read = 0;
+
+  if (vfs_fd->status == FREE) {
+    return ERROR;
+  }
+
+  mountpoint_t *mp = vfs_fd->mountpoint;
+  int fs_specific_id = vfs_fd->fs_file_id;
+  bytes_read = mp->operations->read(fs_specific_id, buf, nbytes);
+
+  if (vfs_fd->buf_read_pos + nbytes < vfs_fd->file_size) {
+    vfs_fd->buf_read_pos += nbytes;
+  } else {
+    vfs_fd->buf_read_pos = vfs_fd->file_size;
+  }
+
+  return bytes_read;
+}
+```
+
+##### Función `vfs_write`
+
+Dado un file descriptor `vfs_fd_id`, un puntero a un buffer `buf` y una cantidad
+de bytes `nbytes`, llama la función `write` con el file descriptor específico
+del controlador de archivos y con el mismo `buf` y `nbytes`. Luego actualiza
+los punteros de escritura en la
+[tabla de archivos abiertos](#struct-file_descriptor_t) con la respuesta.
+
+Igual que en la función [`vfs_read`](#función-vfs_read), la implementación
+específica se debe consultar al controlador.
+
+```C
+int vfs_write(size_t vfs_fd_id, void *buf, size_t nbytes) {
+  file_descriptor_t *vfs_fd = &vfs_open_files[vfs_fd_id];
+  int bytes_written = 0;
+
+  if (vfs_fd->status == FREE) {
+    return ERROR;
+  }
+
+  mountpoint_t *mp = vfs_fd->mountpoint;
+  int fs_specific_id = vfs_fd->fs_file_id;
+  bytes_written = mp->operations->write(fs_specific_id, buf, nbytes);
+
+  vfs_fd->buf_write_pos += bytes_written;
+  if (vfs_fd->buf_write_pos > vfs_fd->file_size) {
+    vfs_fd->file_size = vfs_fd->buf_write_pos;
+  }
+
+  return bytes_written;
+}
+```
+
+##### Función `vfs_close`
+
+Dado un file descriptor `vfs_fd_id`, llama la función `close` específica del
+mountpoint con su file descriptor interno y luego libera la posición en la
+[tabla de archivos abiertos](#struct-file_descriptor_t).
+
+```C
+int vfs_close(size_t vfs_fd_id) {
+  file_descriptor_t *vfs_fd = &vfs_open_files[vfs_fd_id];
+
+  if (vfs_fd->status == FREE) {
+    return 0;
+  }
+
+  mountpoint_t *mp = vfs_fd->mountpoint;
+  int fs_specific_id = vfs_fd->fs_file_id;
+  int fs_close_res = mp->operations->close(fs_specific_id);
+
+  if (fs_close_res == 0) {
+    vfs_fd->status = FREE;
+  }
+
+  return fs_close_res;
+}
+```
+
+##### Función `vfs_lseek`
+
+Dado un file descriptor `vfs_fd_id`, una cantidad `offset` y un punto de partida
+`whence`, llama la función `lseek` específica del mountpoint. La cual mueve los
+punteros de escritura y lectura por `offset` bytes según `whence` defina.
+
+```C
+/** \def SEEK_SET
+ * \brief The file offset is set to the given offset.
+ *
+ * \def SEEK_CUR
+ * \brief The file offset is set to the current location plus the given offset.
+ *
+ * \def SEEK_END
+ * \brief The file offset is set to the size of the file plus the given offset.
+ */
+#define SEEK_SET 0
+#define SEEK_CUR 1
+#define SEEK_END 2
+```
+
+```C
+int vfs_lseek(size_t vfs_fd_id, int offset, int whence) {
+  file_descriptor_t *vfs_fd = &vfs_open_files[vfs_fd_id];
+  int res_offset = 0;
+
+  mountpoint_t *mp = vfs_fd->mountpoint;
+  int fs_specific_id = vfs_fd->fs_file_id;
+  res_offset = mp->operations->lseek(fs_specific_id, offset, whence);
+
+  return res_offset;
+}
+```
+
+##### Función `vfs_stat`
+
+Dado un `path` y un puntero a un buffer `statbuf`, llama la función `stat`
+específica del mountpoint. Se escribe en `statbuf` una estructura que describe
+el archivo.
+
+```C
+void vfs_stat(const char *path, stat_t *statbuf) {
+  mountpoint_t *m = get_mountpoint(path);
+  m->operations->stat(path, statbuf);
+}
+```
+
+Actualmente, la estructura es el file descriptor.
+
+```C
+typedef struct file_descriptor_t stat_t;
+```
+
+##### Función `vfs_fstat`
+
+Dado un file descriptor `vfs_fd_id` y un puntero a un buffer `statbuf`, realiza
+la misma operación que `vfs_stat`.
+
+```C
+void vfs_fstat(size_t vfs_fd_id, stat_t *statbuf) {
+  file_descriptor_t *fd = &vfs_open_files[vfs_fd_id];
+  int specific_fd = fd->fs_file_id;
+  fd->mountpoint->operations->fstat(specific_fd, statbuf);
+}
+```
+
+#### Posibles mejoras
+
+- Las funciónes de la interfaz estan incompletas en múltiples casos.
+- Una implementación estilo `inodes` como en Linux.
+- Unit testing para validación del código.
+- Considerar implementar pipes como archivos, para tener comunicación entre
+tareas.
+
 #### _Referencias_
+
+- [Github: Osdev-Notes](https://github.com/dreamportdev/Osdev-Notes/tree/master/08_VirtualFileSystem)
+- `man 2 open`, `man 2 read`, `man 2 write`, `man 2 close`, `man 2 stat`,
+`man 2 fstat`
 
 ---
 
@@ -1401,11 +1678,96 @@ int vfs_mount(char *device, char *target, char *fs_type) {
 
 #### Descripción
 
+La mini-libc cumple el rol de _librería estandard de C_. Contiene múltiples
+funciones que facilitan la interacción con el kernel. Así el programador de las
+tareas no debe preocuparse por nuestra implementación específica de las
+syscalls.
+
 #### Decisiones de diseño
+
+Decidí crear una librería de C cuando finalmente comprendí el funcionamiento de
+malloc/free en otros sistemas operativos de uso general modernos. Lo interesante
+es que si bien una interfaz estilo malloc/free es lo primero que quise
+desarrollar, lo pude lograr recién a lo último del proyecto.
+
+Se decidió utilizar la implementación de Kernighan y Ritchie en el libro _The C
+programming language. Second Edition_, capítulo 8.7 _Example - A storage
+allocator_.
+
+Se decidió agregar una implementación de `printf` en `stdio.c` y se la modificó
+para utilizar standard output o no.
+
+Se decidió incluir múltiples funciones de cadenas de caracteres en `string.c`.
+
+Además se agregó funciones de aritmética en `arith64.c` implementadas por GNU.
 
 #### Implementación
 
+Es necesario que el código de las tareas tenga una etiqueta de entrada `_start`
+y una llamada a la syscall de finalización de tareas `syscall_exit`. Este será
+el punto de entrada del código.
+
+```C
+void _start() {
+  int res = main(0, NULL);
+  syscall_exit();
+}
+
+int main(int argc, char *argv[]) {
+  do_something();
+  return 0;
+}
+```
+
+Las tareas y la librería son compiladas y luego linkeadas en la regla
+`src/utasks/%.elf` que crea los archivos ELF.
+
+```Makefile
+# Tasks
+UTASK_ELF=src/utasks/utask_test.elf src/utasks/ashell.elf
+# Mini-libc
+UTASK_LIB=src/unistd.o src/errno.o src/arith64.o src/utasks/lib/string.o \
+          src/utasks/lib/stdio.o src/utasks/lib/malloc.o
+
+:
+:
+
+src/utasks/lib/%.o: src/utasks/lib/%.c
+ $(CC) $(UTASKFLAGS) -c $< -o $@
+
+src/utasks/%.o: src/utasks/%.c
+ $(CC) $(UTASKFLAGS) -c $< -o $@
+
+src/utasks/%.elf: src/utasks/%.o
+ $(LD) $(LDTASKFLAGS) -g $(UTASK_LIB) $< -o $@
+
+task_lib: $(UTASK_LIB)
+ @printf "$(GREEN)----- TASK LIBRARY COMPILED SUCCESFULLY -----$(RESET_FG)\n\n"
+
+task_elfs: $(UTASK_ELF)
+ @printf "$(GREEN)----- TASK ELFS COMPILED SUCCESFULLY -----$(RESET_FG)\n\n"
+
+utasks: task_lib task_elfs
+ @echo 'User tasks - Compile into statically linked ELF32s...'
+
+:
+:
+```
+
+#### Posibles mejoras
+
+- Proveer un código de entrada de tarea que se encargue de encerrar la función
+`main` entre la etiqueta `_start` y la syscall `syscall_exit`. Luego linkear
+cada tarea con ese código.
+- Proveer los argumentos que espera la función `main`.
+- Recibir el código de finalización de las tareas en `syscall_exit`.
+
 #### _Referencias_
+
+- The C programming language. Second Edition. Por Brian W. Kernighan y Dennis M.
+Ritchie.
+- [wiki.osdev.org: printf](https://wiki.osdev.org/User:A22347/Printf)
+- [Github: LinuxV2.6.12/lib/string.c](https://github.com/torvalds/linux/blob/v2.6.12/lib/string.c)
 
 ---
 
