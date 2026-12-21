@@ -1722,6 +1722,8 @@ int main(int argc, char *argv[]) {
 Las tareas y la librería son compiladas y luego linkeadas en la regla
 `src/utasks/%.elf` que crea los archivos ELF.
 
+`Makefile`:
+
 ```Makefile
 # Tasks
 UTASK_ELF=src/utasks/utask_test.elf src/utasks/ashell.elf
@@ -1773,9 +1775,15 @@ Ritchie.
 
 ## Setup experimental
 
+La plataforma específica que se emula es i386.
+
+Las herramientas de desarrollo...
+
 ---
 
 ## Resultados
+
+Los resultados son...
 
 ---
 
