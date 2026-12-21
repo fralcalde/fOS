@@ -1,3 +1,6 @@
+// Referencias
+// - https://github.com/torvalds/linux/blob/v2.6.12/lib/string.c
+
 #include "string.h"
 #include "../../defines.h"
 #include "../../unistd.h"

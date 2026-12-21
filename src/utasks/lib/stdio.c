@@ -1,3 +1,6 @@
+// References
+// - https://wiki.osdev.org/User:A22347/Printf
+
 #include "stdio.h"
 #include "string.h" //strcpy, strcat, memcpy, memset
 #include <stdarg.h>
