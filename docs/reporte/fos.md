@@ -1967,6 +1967,22 @@ Implementado por la cátedra. Agrega en GDB los comandos:
 | info idt all | Show all descriptors |
 | info idt \[idx\] | Show the i-th descriptor |
 
+### Debugear una tarea de usuario
+
+Para lograr debugear una tarea de usuario cómodamente (o sea, no leyendo
+assembler), se pueden cargar los símbolos debug de su ejecutable con los
+siguientes comandos en gdb.
+
+Por ejemplo, para debugear `ASHELL`:
+
+```GDB
+add-symbol-file build/initramfs/ashell.elf
+breakpoint main
+continue
+```
+
+![Debugging ASHELL](../../img/debugging_ashell.png)
+
 ---
 
 ## Resultados

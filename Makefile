@@ -33,10 +33,10 @@ UTASK_LIB=src/unistd.o src/errno.o src/arith64.o src/utasks/lib/string.o \
 					src/utasks/lib/stdio.o src/utasks/lib/malloc.o
 
 # UTASKLIBFLAGS=-Wall -pedantic -std=c99 -m32 -march=i386 -ffreestanding -g -fno-stack-protector
-UTASKLIBFLAGS=$(CFLAGS) -Og
+UTASKLIBFLAGS=$(CFLAGS) $(CFLAG_GDB) -Og
 # UTASKFLAGS=-Wall -Wextra -pedantic -std=c99 -m32 -march=i386 \
 #   -ffreestanding -g -fno-stack-protector
-UTASKFLAGS=$(CFLAGS) -Og
+UTASKFLAGS=$(CFLAGS) $(CFLAG_GDB) -Og
 
 TASKLINKERSCRIPT=src/utasks/lib/utask.ld
 LDTASKFLAGS=-m elf_i386 #-T $(TASKLINKERSCRIPT)
