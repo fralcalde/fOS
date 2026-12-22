@@ -1,6 +1,5 @@
 #include "elf.h"
 #include "../mmu.h"
-#include "../sched.h"
 #include "../string.h"
 
 bool verify_executable_header(Elf32_Ehdr *header) {

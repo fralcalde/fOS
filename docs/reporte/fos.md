@@ -1773,6 +1773,120 @@ Ritchie.
 
 ---
 
+### ELF launcher
+
+#### Descripción
+
+Un módulo capaz de disparar tareas a partir de archivos en formato ELF. Mapea
+el código y llama las funciones necesarias de los módulos TASKS y MMU.
+
+#### Decisiones de diseño
+
+Se decidió solo implementar la capacidad de ejecutar ELFs que contienen la
+totalidad del código necesario para la tarea. Eso significa que se ignora la
+posibilidad de dynamic linking y otras capacidades del formato.
+
+#### Implementación
+
+El formato ELF incluye estructuras de datos llamadas **ELF headers** y **Program
+headers**. En el código del kernel, `Elf32_Ehdr` y `Elf32_Phdr` respectivamente.
+Ademas contiene Section headers que son ignorados por superar el alcance de las
+decisiones de diseño.
+
+El ELF header describe el archivo en su totalidad. Para qué arquitectura fue
+creado, cuantos program headers contiene, donde comienzan y la dirección virtual
+del comienzo del código, entre otras cosas.
+
+Y cada Program header describe la sección específica. Si es de código (`.text`)
+o de datos (`.data` o `.bss`). Donde se encuentra en el archivos, en que
+direcciones virtuales debe ser mapeado y cuanto mide en bytes, entre otras
+cosas.
+
+Conociendo estas estructuras, podemos crear la tarea, mapear su código en
+memoria y luego activarla en el scheduler.
+
+La función `launch_elf` verifica que el ejecutable es para este kernel, crea la
+nueva tarea en el módulo TASKS y luego mapea en memoria cada sección de código
+definida por program headers de tipo `PT_LOAD`.
+
+##### Función `launch_elf`
+
+Dada una dirección de memoria donde comienza un archivo ELF, verifica que sea
+ejecutable, crea una tarea de usuario y mapea el código en memoria.
+
+Devuelve el `task_id` de la nueva tarea. O sea, el indice en la tabla de task
+blocks.
+
+> [!NOTE]
+>
+> La tarea es creada en estado `TASK_PAUSED`. Debe ser habilitada en el
+> scheduler con la función `sched_enable_task`.
+
+```C
+size_t launch_elf(void *addr) {
+  Elf32_Ehdr *ehdr = (Elf32_Ehdr *)addr;
+  Elf32_Phdr *phdr = (Elf32_Phdr *)((size_t)ehdr + ehdr->e_phoff);
+
+  bool res = verify_executable_header(ehdr);
+  if (!res) {
+    return -1;
+  }
+
+  size_t task_id = create_user_task(ehdr->e_entry);
+  uint32_t cr3 = get_task_cr3(task_id);
+  load_phdrs(cr3, ehdr, phdr, ehdr->e_phnum);
+  return task_id;
+}
+```
+
+##### Función `load_phdr`
+
+Dado el `cr3` de una tarea, un puntero a un ELF header `ehdr` y un puntero a un
+program header `phdr`, mapea en la memoria virtual de la tarea dada por `cr3`
+los contenidos del `phdr`.
+
+```C
+void load_phdr(uint32_t cr3, Elf32_Ehdr *ehdr, Elf32_Phdr *phdr) {
+  if (phdr->p_type != PT_LOAD) {
+    return;
+  }
+
+  size_t segment_size = 0;
+  paddr_t segment_start = 0;
+  size_t needed_pages = 0;
+  uint32_t attrs = MMU_P | MMU_U;
+
+  segment_size = phdr->p_memsz;
+  needed_pages = segment_size / PAGE_SIZE + 1;
+  segment_start = (paddr_t)ehdr + phdr->p_offset;
+
+  if (PF_W && phdr->p_flags) {
+    attrs |= MMU_W;
+  }
+
+  void *code_start = (void *)mmu_kpfalloc(needed_pages);
+  memcpy(code_start, (void *)segment_start, segment_size);
+
+  for (size_t i = 0; i < needed_pages; i++) {
+    paddr_t paddr = (paddr_t)code_start + PAGE_SIZE * i;
+    vaddr_t vaddr = phdr->p_vaddr + PAGE_SIZE * i;
+    mmu_map_page(cr3, vaddr, paddr, attrs);
+  }
+}
+```
+
+#### Posibles mejoras
+
+- Implementar un dynamic linker para expandir las capacidades del módulo ELF.
+
+#### _Referencias_
+
+- [OSDev Notes: Loading Elf](https://github.com/dreamportdev/Osdev-Notes/tree/master/09_Loading_Elf)
+- [Elf format cheatsheet](https://gist.github.com/x0nu11byt3/bcb35c3de461e5fb66173071a2379779)
+- [Wikipedia: Executable and Linkable Format](https://en.wikipedia.org/wiki/Executable_and_Linkable_Format)
+
+---
+
 ## Setup experimental
 
 La plataforma específica que se emula es i386, con `qemu-system-i386`.
