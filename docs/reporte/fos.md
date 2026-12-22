@@ -1775,9 +1775,83 @@ Ritchie.
 
 ## Setup experimental
 
-La plataforma específica que se emula es i386.
+La plataforma específica que se emula es i386, con `qemu-system-i386`.
 
-Las herramientas de desarrollo...
+Las herramientas de desarrollo son:
+
+- [Neovim](https://neovim.io/). Mi editor de texto favorito. Con [LazyVim](https://www.lazyvim.org/).
+- Un language server tipo `clangd`.
+- [GNU Compiler Collection](https://gcc.gnu.org/) `gcc`.
+- [The Netwide Assembler](https://www.nasm.us/) `nasm`.
+- [GNU Linker](https://sourceware.org/binutils/docs-2.44/ld.pdf) `ld`.
+- [GNU Make](https://www.gnu.org/software/make/manual/make.html) `make`.
+- [GNU GRUB](https://www.gnu.org/software/grub/) como bootloader.
+`grub-mkrescue` para crear la imagen booteable.
+- [GDB: The GNU Project Debugger](http://www.gnu.org/software/gdb/) `gdb`.
+- [GDB Dashboard](https://github.com/cyrus-and/gdb-dashboard).
+- El script `src/orga2.py` que provee utilidades dentro de GDB.
+- [GNU Binutils](https://www.gnu.org/software/binutils/): `readelf` para
+controlar el linkage de los ejecutables ELF. No está en ningún script pero se
+usó frecuentemente.
+- [GNU Tar](https://www.gnu.org/software/tar/) `tar` para generar el archivo formato
+USTAR que se carga en el kernel como boot module.
+
+### El `Makefile`
+
+El `Makefile` tiene dos reglas principales:
+
+- `make fOS.bin` que compila el kernel, las tareas y lo junta con el archivo
+estático formato TAR en una imagen de disco capaz de bootear.
+- `make qemu` que depende de la regla `fOS.bin` y luego ejecuta el emulador
+`qemu-system-i386` con la imagen del kernel.
+
+Invocar `make` selecciona las reglas `clean qemu` por defecto.
+
+### GDB
+
+El GNU Debugger fue una herramienta fundamental durante el desarrollo para
+estudiar la ejecución del kernel. La imagen del kernel es separada de los
+símbolos de debug con `objcopy`, pero luego son cargados en GDB con el flag
+`-ex symbol-file $(TARGET_DIR)/$(TARGET_SYM)`.
+
+En `Makefile`:
+
+```M̀akefile
+TARGET_DIR=build
+TARGET=fOS.elf
+TARGET_BIN=fOS.bin
+TARGET_SYM=fOS.sym
+:
+:
+qemu: clean fOS.bin
+ :
+ :
+ $(OBJCOPY) --only-keep-debug $(TARGET_DIR)/$(TARGET) $(TARGET_DIR)/$(TARGET_SYM)
+ $(OBJCOPY) --strip-debug $(TARGET_DIR)/$(TARGET)
+ :
+ :
+ gdb $(TARGET_DIR)/$(TARGET) -ex "source src/orga2.py" \
+  -ex "target remote localhost:1234" \
+  -ex "set disassembly-flavor intel" \
+  -ex "symbol-file $(TARGET_DIR)/$(TARGET_SYM)"
+
+
+```
+
+### `src/orga2.py`
+
+Implementado por la cátedra. Agrega en GDB los comandos:
+
+| Comando | Descripción |
+| ------- | ----------- |
+| info tss | Show TSS currently loaded in the Task Register |
+| info tss \[idx\] | Show the i-th TSS |
+| info gdt | Show descriptors present |
+| info gdt all | Show all descriptors |
+| info gdt \[idx\] | Show the i-th descriptor |
+| info idt | Show descriptors present |
+| info idt all | Show all descriptors |
+| info idt \[idx\] | Show the i-th descriptor |
 
 ---
 

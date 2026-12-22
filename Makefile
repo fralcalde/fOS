@@ -41,9 +41,9 @@ UTASKFLAGS=$(CFLAGS) -Og
 TASKLINKERSCRIPT=src/utasks/lib/utask.ld
 LDTASKFLAGS=-m elf_i386 #-T $(TASKLINKERSCRIPT)
 
+TARGET_DIR=build
 TARGET=fOS.elf
 TARGET_BIN=fOS.bin
-TARGET_DIR=build
 TARGET_SYM=fOS.sym
 
 # CROSSCOMP=crosscompiler/i386/bin
@@ -122,8 +122,6 @@ qemu: clean fOS.bin
 	    echo "Cerrando proceso QEMU anterior con PID: $$(cat $(PIDFILE))."; \
 	    kill -9 $$(cat $(PIDFILE)) && rm -f $(PIDFILE); \
 	fi
-
-fOS: qemu
 	$(OBJCOPY) --only-keep-debug $(TARGET_DIR)/$(TARGET) $(TARGET_DIR)/$(TARGET_SYM)
 	$(OBJCOPY) --strip-debug $(TARGET_DIR)/$(TARGET)
 	qemu-system-i386 $(QEMU_ARGS) -cdrom $(TARGET_DIR)/$(TARGET_BIN)
@@ -131,6 +129,8 @@ fOS: qemu
 		-ex "target remote localhost:1234" \
 		-ex "set disassembly-flavor intel" \
 		-ex "symbol-file $(TARGET_DIR)/$(TARGET_SYM)"
+
+fOS: qemu
 
 initramfs.tar:
 	@echo 'Making image directory'
