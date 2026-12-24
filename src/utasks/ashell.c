@@ -12,8 +12,9 @@
 #define CMD_HELP "help"
 #define CMD_ECHO "echo"
 #define CMD_EXIT "exit"
+#define CMD_EXECVE "execve"
 
-#define GREETING "Welcome to ASH v0.0.3"
+#define GREETING "Welcome to ASH v0.1.0"
 #define GREETING_HELP "Type '" CMD_HELP "'."
 #define PROMPT "$> "
 
@@ -99,13 +100,22 @@ void process_line(char *line) {
 
   if (strcmp(first_token, CMD_ECHO) == 0) {
     char *msg = line + strlen(first_token) + 1;
-    printf("%s\n", msg);
+    cmd_echo(msg);
     return;
   }
 
   if (strcmp(first_token, CMD_EXIT) == 0) {
     printf("Bye bye.");
     syscall_exit();
+  }
+
+  if (strcmp(first_token, CMD_EXECVE) == 0) {
+    char *arguments = line + strlen(first_token) + 1;
+    const char *path = strtok(arguments, " ");
+    const char **argv = NULL;
+    const char **envp = NULL;
+    cmd_execve(path, argv, envp);
+    return;
   }
 
   printf("ASH: Unrecognized command '%s'. Try '" CMD_HELP "'.\n", first_token);
@@ -117,6 +127,20 @@ void print_help() {
   printf("\t\tPrints this helpful message.\n");
   printf("\t" CMD_ECHO " <msg>\n");
   printf("\t\tPrints <msg> back into the standard output.\n");
+  printf("\t" CMD_EXECVE " <path> <args>\n");
+  printf("\t\tExecutes the file on <path> with <args>.\n");
   printf("\t" CMD_EXIT "\n");
   printf("\t\tKills this shell.\n");
+}
+
+void cmd_echo(char *msg) { printf("%s\n", msg); }
+
+int cmd_execve(const char *path, const char *argv[], const char *envp[]) {
+  printf("Execve:\n");
+  printf("Path: %s\n", path);
+  printf("Arguments: %i\n", argv);
+  printf("Environment: %i\n", envp);
+
+  size_t new_task_id = syscall_execve(path, argv, envp);
+  printf("New task launched in task slot %u.\n", new_task_id);
 }

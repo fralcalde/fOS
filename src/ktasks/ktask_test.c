@@ -160,7 +160,7 @@ void ktask_test2() {
 }
 
 void ktask_elf_test() {
-  int fd = vfs_open("/initramdisk/utask_test.elf", 0);
+  int fd = vfs_open("/initramdisk/fibonacci.elf", 0);
   stat_t *statbuf = (stat_t *)mmu_kmalloc(sizeof(stat_t));
   vfs_fstat(fd, statbuf);
 

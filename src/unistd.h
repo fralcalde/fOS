@@ -146,6 +146,7 @@ int syscall_write(size_t fd, void *buf, size_t count);
 int syscall_close(size_t task_fd);
 int syscall_stat(const char *path, stat_t *statbuf);
 int syscall_fstat(size_t fd, stat_t *statbuf);
+int syscall_execve(const char *path, const char *argv[], const char *envp[]);
 int syscall_exit();
 
 #endif // !__UNISTD_H_

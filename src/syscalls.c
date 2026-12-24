@@ -1,4 +1,5 @@
 #include "syscalls.h"
+#include "elf/elf.h"
 #include "isr.h"
 #include "kassert.h"
 #include "mmu.h"
@@ -111,7 +112,10 @@ long syscall_handler(long sysc_nr, long arg1, long arg2, long arg3, long arg4,
   }
 
   case __NR_execve: {
-    kassert(false, "__NR_execve syscall not implemented yet.");
+    const char *path = (const char *)arg1;
+    const char **argv = (const char **)arg2;
+    const char **envp = (const char **)arg3;
+    __res = execve(path, argv, envp);
     break;
   }
 
@@ -128,10 +132,32 @@ long syscall_handler(long sysc_nr, long arg1, long arg2, long arg3, long arg4,
 
   // And MANY MORE SYSCALLS. IF I had them...
   default: {
-    kassert(false, "Unrecognized syscall number. how did this even happen? "
-                   "Please! I NEED TO KNOW!!!");
+    kassert(false, "Unrecognized syscall number.");
   }
   }
 
   return __res;
+}
+
+int execve(const char *path, const char *argv[], const char *envp[]) {
+  // Read file contents in memory.
+  int program_fd = vfs_open(path, O_RDONLY);
+  stat_t *statbuf = (stat_t *)mmu_kpfalloc(sizeof(stat_t));
+  vfs_fstat(program_fd, statbuf);
+  size_t program_size = statbuf->file_size;
+  void *program = (void *)mmu_kpfalloc(program_size / PAGE_SIZE);
+  vfs_read(program_fd, program, program_size);
+
+  // Launch the program.
+  size_t task_id = launch_elf(program);
+  sched_enable_task(task_id);
+
+  // Count number of arguments.
+  // int argc = 0;
+  //
+  // while ((argv + argc) != NULL) {
+  //   argc++;
+  // }
+
+  return task_id;
 }

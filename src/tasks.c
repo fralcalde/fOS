@@ -32,7 +32,7 @@ static unused task_id_t selected_task = 0;
 void tasks_init(void) {
   // Creamos las tareas
   size_t task_id = 0;
-  task_id = create_kernel_task((paddr_t)&ktask_file_test);
+  task_id = create_kernel_task((paddr_t)&ktask_elf_test);
   sched_enable_task(task_id);
   task_id = create_kernel_task((paddr_t)&ktask_launch_shell);
   sched_enable_task(task_id);
