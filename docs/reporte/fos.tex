@@ -1,0 +1,361 @@
+ %! TEX program = pdf_escaped
+\documentclass[]{IEEEtran}
+\title{\Huge{fOS}}
+\author{Francisco J. Alcalde Bessia}
+\date{Diciembre 2026}
+
+
+
+\usepackage[spanish]{babel}
+\usepackage{hyperref}
+\usepackage{dirtree}
+\usepackage{svg}
+\usepackage{xcolor}
+\usepackage{tcolorbox}
+\usepackage{listings}
+% \usepackage{showframe}
+% \usepackage[top=1in, bottom=1.25in, left=1.25in, right=1.25in]{geometry}
+
+% For colored quotation
+\newtcolorbox{graybox}{
+colback=gray!15,
+boxsep=2pt,
+left=\fboxsep,
+right=\fboxsep,
+top=\fboxsep,
+bottom=\fboxsep,
+boxrule=0pt,
+arc=0pt,
+outer arc=0pt
+}
+
+\begin{document}
+\maketitle
+
+\renewcommand{\abstractname}{Abstracto}
+\begin{abstract}
+	fOS es un kernel monolítico multitarea de un solo procesador, de 32 bits, para la
+	arquitectura i386. Utiliza segmentación plana y paginación de 4 KiB.
+\end{abstract}
+
+\tableofcontents
+\listoffigures
+
+
+\section{Introducción general}
+
+\subsection{Descripción}
+fOS es un kernel monolítico multitarea de un solo procesador de 32 bits para la
+arquitectura i386. Utiliza segmentación plana y paginación de 4 KiB.
+
+No supone ser un sistema operativo completo, ni ser diseñado de manera especial,
+ni ser el más performante en alguna métrica en particular. Es un proyecto hobby
+inspirado por la materia ``Arquitectura y Organización del Computador II''
+(AyOC2) de la carrera ``Ciencias de la Computación'' en la Universidad de Buenos
+Aires (UBA).
+
+fOS asume el camino feliz en todo su diseño. Esto significa que no tiene
+validaciones de punteros y file descriptors en las syscalls, asume que el
+código de las tareas será correcto y no provee protecciones ni privacidad.
+
+\subsection{Motivaciones}
+
+Durante el curso de la materia un trabajo práctico se enfocó en el desarrollo
+de un mini-kernel para la demostración de lo estudiado a lo largo del
+cuatrimestre. A la fecha de entrega, mi parecer es que fue el mejor trabajo
+práctico que hice en toda la carrera. Por lo cual, incluso luego de terminada
+la cursada, continué trabajando en él.
+
+En el \href{https://github.com/AyOC-exactas/tp-sp-code-segment}{TP} original
+había dos puntos que "picaban" en el fondo de mi mente:
+
+\begin{enumerate}
+	\item{Todas las tareas debían ser un loop infinito, lo cual el TP menciona en
+	      el \href{https://github.com/AyOC-exactas/tp-sp-code-segment/blob/main/TPSP/tareas.md#tercera-parte-tareas-qu%C3%A9-es-eso}{punto opcional 16b} del
+		      módulo de tareas. Esto fue lo primero que decidí mejorar.
+	      }
+	\item{El módulo de manejo de memoria (MMU) no tenía la capacidad de reutilizar
+	      recursos liberados por tareas. En algún momento el kernel
+	      \emph{necesariamente} fallaría.
+	      }
+\end{enumerate}
+
+Durante la cursada logré implementar una MMU capaz de reutilizar páginas de
+memoria liberadas en los próximos pedidos. Orgulloso, se lo mostré a un
+profesor de la práctica y él sugirió que lo presente como proyecto final.
+Y tomé su sugerencia.
+
+Pero por distintas situaciones fuera del marco teórico y técnico, el tiempo de
+desarrollo se estiró. Lo que primero pareció un kernel con dos o tres mejoras se
+convirtió en un proyecto de seis meses en el cual cada feature que implementaba
+me inspiraba a pensar en el siguiente.
+
+\subsection{Features}
+
+El kernel posee las siguientes características notables:
+
+\begin{itemize}
+	\item{Una unidad de tareas (TASKS) capaz de disparar tareas de kernel y de usuario,
+	      finalizar tareas y limpiar los recursos utilizados.}
+	\item{Una tabla de tareas (a la "process blocks" de linux) que mantiene el estado
+	      actual de una tarea, utilización de recursos de memoria y archivos abiertos.}
+	\item{Una unidad de manejo de memoria (MMU) capaz de reutilizar recursos liberados.}
+	\item{Un sistema virtual de archivos (VFS) donde se implementan archivos en memoria
+	      (RAMFS), sistema de archivos de cinta (USTAR) y diferentes dispositivos como
+	      el teclado y la pantalla.}
+	\item{El VFS permite inicializar las tareas con archivos ya abiertos que cumplen la
+	      función de "Standard input" y "Standard output".}
+	\item{Una reimplementación del controlador de teclado.}
+	\item{Una reimplementación del controlador de pantalla.}
+	\item{Llamadas de sistema a través de un solo vector de entrada (0x80).}
+	\item{Cumple la especificación Multiboot2 para poder ser booteado por bootloaders
+	      como GRUB.}
+	\item{Spinlocks.}
+	\item{Un módulo lanzador de programas que dado un ejecutable en formato ELF
+	      es capaz de mapear en memoria el código y disparar una tarea. Sin linkeo
+	      dinámico, el ejecutable debe encapsular todo su código.}
+	\item{Una línea de comando llamada ASHELL.}
+\end{itemize}
+
+\emph{Todas las funciones del kernel están en desarrollo y sujetas a cambio.}
+
+\subsection{Otras mejoras o cambios}
+
+\begin{itemize}
+	\item{Las tareas ahora utilizan toda la pantalla. Originalmente el kernel de la
+	      cátedra dividía la pantalla en 4 y utilizaba el stack para enviar los datos de
+	      caracteres a cada sección de la pantalla. Pero claramente, si la pantalla tiene
+	      muchos caracteres, el stack puede desbordar. Por lo tanto ahora se reserva un
+	      espacio de memoria del tamaño deseado y se pasa un puntero a los datos.}
+	\item{El usuario puede seleccionar tareas de forma Round-Robin con \verb|<Tab>|.}
+\end{itemize}
+
+\subsection{Organización de archivos del proyecto}
+
+\begin{graybox}
+	\dirtree{%
+		.1 fOS.
+		.2 build.
+		.2 docs.
+		.2 doxygen.cfg.
+		.2 initramfs.
+		.2 Makefile.
+		.2 README.MD.
+		.2 src.
+		.3 bootloader.
+		.3 elf.
+		.3 fs.
+		.3 ktasks.
+		.3 tareas.
+		.3 utasks.
+	}
+\end{graybox}
+
+\subsubsection{build/}
+
+Es el directorio ``target'' para la imagen final del kernel. Dentro se
+encontrará el ejecutable final del kernel (\verb|fOS.elf|), la imagen booteable
+de disco que se puede grabar en un drive USB (\verb|fOS.bin|), una carpeta
+llamada \verb|isodir| utilizada para construir la imagen \verb|.bin| junto a los
+archivos que luego serán accesibles como los ejecutables de las tareas.
+
+Además se encontrará documentación generada por doxygen en \verb|build/docs|.
+
+\subsubsection{docs/}
+
+Markdowns de documentación, referencias y donde se confecciona el reporte que
+está leyendo en este momento.
+
+\subsubsection{doxygen.cfg}
+
+Configuración para la creación de documentación a través de la utilidad
+doxygen. El destino será \verb|build/docs|.
+
+\subsubsection{initramfs/}
+
+Archivos estáticos que serán incluidos como módulo de booteo. Específicamente
+en un file system "ramdisk" con formato ustar.
+
+\subsubsection{Makefile}
+
+Las reglas de compilación.
+
+\subsubsection{src/}
+
+Código fuente del kernel. El punto de entrada (luego de bootear) es
+\verb|src/kernel.c| en la función \verb|cmain|.
+
+\subsubsection{src/bootloader}
+
+El código de booteo. La idea es que si se desea soportar otros métodos de boot
+se incluyan sub-directorios \verb|Multiboot2|, \verb|BootPropio|,
+\verb|BootDeDiskette|, etc.
+
+\begin{itemize}
+	\item{\verb|src/bootloader/Multiboot2/boot.S|: el punto de entrada de todo el proyecto.
+	      (Si se bootea con GRUB u otros del sabor Multiboot2).
+	      }
+	\item{\verb|src/bootloader/Multiboot2/grub.cfg|: Configuración necesaria para bootear con
+	      GRUB2.}
+	\item{\verb|src/bootloader/Multiboot2/linker.ld|: Reglas de linkeo para Multiboot2.}
+\end{itemize}
+
+\subsubsection{src/elf}
+
+Código fuente del program launcher capaz de ejecutar archivos en formato ELF.
+
+\subsubsection{src/fs}
+
+Código fuente de los controladores para cada sistema de archivos en específico.
+
+Por ahora solo se soportan: ``ramfs'' y ``ustar''.
+
+\subsubsection{src/ktasks}
+
+Código fuente de tareas de kernel. En general son utilizadas para testeo y
+debugging, pero también la primera tarea del kernel podría ser inicializar
+una tarea de usuario de alguna forma específica.
+
+\subsubsection{src/tareas}
+
+Tareas originales desarrolladas, por la cátedra o por mí, para el kernel de la
+cátedra.
+\footnote{Este directorio no cumple ningún propósito en el proyecto más que
+	haber sido referencias para ayudarme durante el desarrollo.}
+
+\subsubsection{src/utasks}
+
+Tareas de usuario y su ``librería estándar de C'' en \verb|src/utasks/lib|.
+
+\newpage
+\section{Introducción teórica}
+
+En esta sección se describe el estado del arte, funcionamiento y detalles de
+implementación de los módulos que componen el kernel. Un diagrama de alto nivel
+se puede ver en la figura \ref{fig:highlevel_diagram}.
+
+\begin{figure}[htb!]
+	\caption{Diagrama de alto nivel}
+	\label{fig:highlevel_diagram}
+	\includesvg[width=\linewidth]{../../img/highlevel_diagram.svg}
+\end{figure}
+
+\subsection{Bootloader y booteo}
+
+\subsubsection{Descripción}
+
+El kernel cumple la especificación \href{https://www.gnu.org/software/grub/manual/multiboot2/multiboot.html}{Multiboot2}
+lo cual permite a bootloaders como GRUB bootear fOS. GRUB se encarga de cargar
+en memoria el código del kernel y de preparar el procesador. Luego el código de
+booteo de fOS carga sus propias estructuras de GDT y de paginación.
+
+\subsubsection{Decisiones de diseño}
+
+Lo importante para mí en el caso del bootloader eran dos puntos:
+
+\begin{enumerate}
+	\item{Que eventualmente mi kernel booteara en hardware real.}
+	\item{Poder introducir archivos estáticos que el kernel pudiera utilizar en su
+	      sistema de archivos.}
+\end{enumerate}
+
+Para el punto 1, el problema era que el kernel de AyOC2 utilizaba la lectora de
+diskette para bootear en QEMU. Y si bien eso es viable en hardware real, en la
+práctica yo no tengo una lectora de diskettes.
+
+Por lo tanto se tomó la decisión de seguir la especificación Multiboot2 para
+lograr bootearlo desde un USB con GRUB. Y esto además soluciona el punto 2 ya
+que se puede incluir módulos de booteo.
+
+Agrego que la especificación posee una sección de
+\href{https://www.gnu.org/software/grub/manual/multiboot2/multiboot.html#Motivation}{motivaciones}
+con buenos puntos. Entre ellos destaco:
+
+\begin{quotation}
+	\begin{graybox}
+		1.6 How to make OS development easier
+
+		OS images should be easy to generate. Ideally, an OS image should simply be
+		an ordinary 32-bit executable file in whatever file format the operating
+		system normally uses. It should be possible to nm or disassemble OS images
+		just like normal executables. Specialized tools should not be required to
+		create OS images in a special file format. If this means shifting some work
+		from the operating system to a boot loader, that is probably appropriate,
+		because all the memory consumed by the boot loader will typically be made
+		available again after the boot process is created, whereas every bit of code
+		in the OS image typically has to remain in memory forever. The operating
+		system should not have to worry about getting into 32-bit mode initially,
+		because mode switching code generally needs to be in the boot loader anyway
+		in order to load operating system data above the 1MB boundary, and forcing
+		the operating system to do this makes creation of OS images much more
+		difficult.
+	\end{graybox}
+\end{quotation}
+
+Lo malo de esta decisión es que pasó la implementación de booteo, que es gran
+parte de la materia, a un programa que no desarrollé yo mismo (GRUB). De todos
+modos, el trabajo práctico lo aprobé. Eso demuestra que lo supe hacer en el
+momento de la calificación y ahora lo que deseo es extender mi kernel para
+aprender más allá del alcance de la materia.
+
+
+\subsubsection{Implementación}
+
+La especificación dice que
+
+\begin{quotation}
+	\begin{graybox}
+		An OS image must contain an additional header called Multiboot2 header, ...
+		The Multiboot2 header must be contained completely within
+		the first 32768 bytes of the OS image, and must be 64-bit aligned.
+	\end{graybox}
+\end{quotation}
+
+Y define el ``Multiboot2 header'' como:\\
+
+\colorbox[RGB]{240,240,240}{
+	\begin{tabular}{ l l l l }
+		\hline
+		Offset & Type & Field name     & Note     \\
+		\hline
+		0      & u32  & magic          & required \\
+		4      & u32  & architecture   & required \\
+		8      & u32  & header\_length & required \\
+		12     & u32  & checksum       & required \\
+		16-XX  &      & tags           & required \\
+	\end{tabular}
+}
+
+El campo fundamental en este caso es `architecture' para el cual la
+especificación define:
+
+\begin{quotation}
+	\begin{graybox}
+		‘0’ means 32-bit (protected) mode of i386. \ldots
+	\end{graybox}
+\end{quotation}
+
+Estos valores se encuentran definidos en el archivo
+`src/bootloader/multiboot2/multiboot2.h' y su inicialización se encuentra en
+`src/bootloader/multiboot2/boot.S', en la etiqueta `multiboot\_header'.
+
+\newpage
+\begin{lstlisting}[language=Assembler,caption=src/bootloader/multiboot2/boot.S]
+	/*  Multiboot header. */
+	multiboot_header:
+	/*  magic */
+	.long MULTIBOOT2_HEADER_MAGIC
+	/*  ISA: i386 */
+	.long MULTIBOOT_ARCHITECTURE_I386
+	/*  Header length. */
+	.long multiboot_header_end - multiboot_header
+	/*  checksum */
+	.long -(MULTIBOOT2_HEADER_MAGIC + MULTIBOOT_ARCHITECTURE_I386
+	+ (multiboot_header_end - multiboot_header))
+\end{lstlisting}
+
+En el archivo de reglas de linkeo `src/bootloader/multiboot2/linker.ld' se
+inserta el header donde el bootloader pueda encontrarlo.
+
+
+\end{document}
