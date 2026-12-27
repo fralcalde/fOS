@@ -180,12 +180,6 @@ void ktask_elf_test() {
   sched_enable_task(task_id);
   select_task(task_id);
 
-  for (size_t i = 0;; i++) {
-    if (i % 10000000 == 0) {
-      syscall_write(1, "k", 1);
-    }
-  }
-
   syscall_exit();
 }
 

@@ -30,21 +30,17 @@ void load_phdr(uint32_t cr3, Elf32_Ehdr *ehdr, Elf32_Phdr *phdr) {
     return;
   }
 
-  size_t segment_size = 0;
-  paddr_t segment_start = 0;
-  size_t needed_pages = 0;
-  uint32_t attrs = MMU_P | MMU_U;
-
-  segment_size = phdr->p_memsz;
-  needed_pages = segment_size / PAGE_SIZE + 1;
-  segment_start = (paddr_t)ehdr + phdr->p_offset;
-
-  if (PF_W && phdr->p_flags) {
-    attrs |= MMU_W;
-  }
+  size_t mem_size = phdr->p_memsz;
+  size_t file_size = phdr->p_filesz;
+  paddr_t segment_start = (paddr_t)ehdr + phdr->p_offset;
+  size_t needed_pages = mem_size / PAGE_SIZE + 1;
+  // TODO: apply correct attributes reading from phdr->p_flags;
+  // For now we just allow everything.
+  uint32_t attrs = MMU_P | MMU_U | MMU_W;
 
   void *code_start = (void *)mmu_kpfalloc(needed_pages);
-  memcpy(code_start, (void *)segment_start, segment_size);
+  memcpy(code_start, (void *)segment_start, mem_size);
+  memset(code_start + (mem_size - file_size), 0, (mem_size - file_size));
 
   for (size_t i = 0; i < needed_pages; i++) {
     paddr_t paddr = (paddr_t)code_start + PAGE_SIZE * i;

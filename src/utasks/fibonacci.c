@@ -3,7 +3,7 @@
 #include "lib/string.h"
 
 #define N 25
-#define pause 1000
+#define pause 10000000
 
 int fibo(int n) {
   if (n == 0) {
@@ -14,9 +14,6 @@ int fibo(int n) {
     return 1;
   }
 
-  for (size_t j = 0; j < pause; j++) {
-  }
-
   return fibo(n - 1) + fibo(n - 2);
 }
 
@@ -24,6 +21,8 @@ void calculate_fibo(size_t n) {
 
   for (size_t i = 0; i < n; i++) {
     printf("i = %u \t fibo(i) = %u\n", i, fibo(i));
+    for (size_t j = 0; j < pause; j++) {
+    }
   }
 }
 

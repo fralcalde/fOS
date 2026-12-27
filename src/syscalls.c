@@ -151,6 +151,7 @@ int execve(const char *path, const char *argv[], const char *envp[]) {
   // Launch the program.
   size_t task_id = launch_elf(program);
   sched_enable_task(task_id);
+  select_task(task_id);
 
   // Count number of arguments.
   // int argc = 0;
