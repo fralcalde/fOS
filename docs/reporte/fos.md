@@ -1798,7 +1798,7 @@ creado, cuantos program headers contiene, donde comienzan y la dirección virtua
 del comienzo del código, entre otras cosas.
 
 Y cada Program header describe la sección específica. Si es de código (`.text`)
-o de datos (`.data` o `.bss`). Donde se encuentra en el archivos, en que
+o de datos (`.data` o `.bss`). Donde se encuentra en el archivo, en que
 direcciones virtuales debe ser mapeado y cuanto mide en bytes, entre otras
 cosas.
 
@@ -1884,6 +1884,20 @@ void load_phdr(uint32_t cr3, Elf32_Ehdr *ehdr, Elf32_Phdr *phdr) {
 - [OSDev Notes: Loading Elf](https://github.com/dreamportdev/Osdev-Notes/tree/master/09_Loading_Elf)
 - [Elf format cheatsheet](https://gist.github.com/x0nu11byt3/bcb35c3de461e5fb66173071a2379779)
 - [Wikipedia: Executable and Linkable Format](https://en.wikipedia.org/wiki/Executable_and_Linkable_Format)
+
+---
+
+### ASHELL
+
+#### Descripción
+
+#### Decisiones de diseño
+
+#### Implementación
+
+#### Posibles mejoras
+
+#### _Referencias_
 
 ---
 
