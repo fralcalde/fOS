@@ -16,6 +16,9 @@
 \usepackage{xcolor}
 \usepackage{tcolorbox}
 \usepackage{graphicx}
+\usepackage{siunitx}
+\usepackage{amsmath}
+\usepackage{callouts-box}
 \usepackage[bf]{titlesec}
 \usepackage{listings}
 \lstloadlanguages{[x86masm]Assembler,[ANSI]C}
@@ -32,7 +35,7 @@
     basicstyle=\ttfamily\footnotesize,
     breakatwhitespace=false,
     breaklines=true,
-    captionpos=b,
+    captionpos=t,
     keepspaces=true,
     numbers=left,
     numbersep=5pt,
@@ -933,6 +936,7 @@ ejecuta la función `tasks_input_process' en cada interrupción de teclado. Si l
 tecla apretada es `<Tab>' se incrementa `selected_task' en uno y se corre el
 puntero de lectura del standard output al comienzo para que durante la próxima
 ejecución de `tasks_screen_update' se utilice la pantalla completa.
+
 Finalmente, se actualiza el buffer interno de eventos del controlador de
 teclado.
 
@@ -945,7 +949,7 @@ teclado.
 
 \begin{lstlisting}[
   language=C,
-  caption=,
+  caption=src/tasks.c:tasks_input_process,
   breaklines]
 void tasks_input_process(uint8_t scancode) {
   uint8_t *keyboard_state = (uint8_t *)&ENVIRONMENT->keyboard;
@@ -1001,5 +1005,430 @@ virtuales.
 \end{enumerate}
 
 \subsection{Unidad de manejo de memoria (MMU)}
+
+\subsubsection{Descripción}
+
+La unidad de manejo de memoria se encarga de mantener las estructuras de
+paginación y de controlar qué recursos de memoria están disponibles. Provee las
+funciones necesarias para mapear en los directorios de páginas de cada tarea.
+
+\subsubsection{Decisiones de diseño}
+
+\begin{figure*}
+	\caption{Mapa de memoria}
+	\label{fig:memory_layout}
+	\centering
+	\includesvg[width=\linewidth]{../../img/memory_layout.svg}
+\end{figure*}
+
+fOS hereda el diseño del mapa de memoria del kernel de AyOC2. Ver figura
+\ref{fig:memory_layout}. Divide la memoria en dos. La parte baja para el kernel
+y la parte alta para el usuario. En cada una de esas secciones existe una
+región de páginas libres para utilizar a demanda.
+
+Pero el kernel de AyOC2 mantenía un puntero a la dirección de ``la última página
+libre'', el cual incrementaba en cada pedido. Esto claramente falla cuando
+desbordamos la variable y retornamos al comienzo. Incluso si tuviéramos el
+cuidado de no escribir sobre las páginas de código, ya no recordaríamos qué
+páginas están ocupadas. Por lo tanto, se decide descartar este método.
+
+Se elige, en cambio, realizar el seguimiento de páginas libres a partir de
+bitmaps. Cada bit seteado representa una página ocupada y cada bit limpio
+representa una página libre.
+
+Existen dos bitmaps, uno para las páginas libres de kernel y uno para las
+páginas libres de usuario. Además existe un bitmap por tarea que cumple la
+misma función pero por direcciones virtuales de páginas.
+
+Y cada bitmap ocupa una página entera.
+
+Por lo tanto, en todo momento existen \(|Tareas| + 2\) páginas ocupadas por
+bitmaps en el kernel. Sin incluir las tareas de kernel.
+
+La MMU provee interfaces de pedido de memoria `mmu_pfalloc' (Función
+\ref{par:función_mmu_pfalloc}) y de liberación de memoria `mmu_pffree`
+(Función \ref{par:función_mmu_pffree}).
+
+Para mapear páginas se espera como parámetro el identificador de la tarea y
+la cantidad de páginas a mapear. La MMU garantiza que las páginas mapeadas son
+contiguas en espacio virtual, pero no necesariamente en espacio físico. Y
+devuelve un puntero al comienzo de la primera página.
+
+Para liberar páginas se espera como parámetro el identificador único de la tarea
+y la dirección virtual de la página. En este caso no devuelve nada.
+
+Notar que en el caso de liberar, la MMU espera que si la tarea mapeó múltiples
+páginas contiguas, las libere una por una\footnote{Esto no se encuentra
+	implementado actualmente. Pero debería estar en la mini-libc que se le provee
+	a las tareas.}.
+
+\subsubsection{Implementación}
+
+En la implementación los bitmaps de páginas libres ocupan una página cada uno.
+O sea, 4 KiB. Y en 4 KiB hay 4096 bytes o 32768 bits. Por lo tanto, se proveen
+32768 páginas de memoria dinámica. Eso equivale a 128 MiB (megabytes).
+
+\begin{displaymath}
+	\SI{4096}{\byte} \times \SI[per-mode=symbol]{8}{\bit\per\byte} = \SI{32768}{\bit}
+	\Rightarrow \SI{32768}{\text{páginas}}
+\end{displaymath}
+
+\begin{align*}
+	\SI{32768}{\text{páginas}} \times \SI{4096}{\byte\per\text{página}}
+	 & = \SI{134217728}{\byte}   \\
+	 & = \SI{131072}{\kibi\byte} \\
+	 & = \SI{128}{\mebi\byte}    \\
+\end{align*}
+
+\begin{warningbox}[Atención]
+	Notar que según el mapa de memoria (Figura \ref{fig:memory_layout})
+	las páginas libres de kernel comienzan en la dirección 0x100_000, entonces, el
+	bitmap de kernel puede seleccionar desde 0x100_000 hasta 0x8_100_000. Lo cual
+	es mayor que 0x4_000_000 (Donde comienzan las páginas libres de usuario).
+
+	Por ahora, lo ignoramos \ldots
+\end{warningbox}
+
+\begin{warningbox}[Atención]
+	Notar que el espacio reservado para código del kernel depende del tamaño del
+	código y existen páginas reservadas que podrían ser pisadas si crece mucho.
+
+	Esto también decidimos ignorarlo \ldots
+\end{warningbox}
+
+\paragraph{Función `mmu_init'}
+
+Esta es la función llamada por `kernel.c' al momento de iniciar la MMU. Se
+encarga de inicializar el directorio de páginas del kernel, de habilitar la
+paginación y preparar los bitmaps de páginas libres.
+
+\begin{lstlisting}[
+  language=C,
+  caption=src/mmu.c:mmu_init,
+  breaklines]
+void mmu_init() {
+  paddr_t page_directory = mmu_init_kernel_dir();
+  lcr3(page_directory);
+  mmu_enable_paging();
+  mmu_init_bitmaps();
+}
+\end{lstlisting}
+
+Iniciar los bitmaps es simplemente limpiar todos los bits de las páginas de
+memoria donde se alojan.
+
+\paragraph{Función `mmu_map_page'}
+
+Dado un `cr3', una dirección virtual de memoria `virt', una dirección física
+de memoria `phy' y una máscara de atributos `attr', mapea las páginas
+virtuales y físicas correspondientes\footnote{Esta función impacta fuertemente el rendimiento del sistema ya que invalida todo
+	el translation lookaside buffer (TLB) cada vez que es llamada.}.
+
+
+\begin{lstlisting}[
+  language=C,
+  caption=src/mmu.c:mmu_map_page,
+  breaklines]
+void mmu_map_page(uint32_t cr3, vaddr_t virt, paddr_t phy, uint32_t attrs) {
+  uint32_t pd_index = VIRT_PAGE_DIR(virt);
+  uint32_t pt_index = VIRT_PAGE_TABLE(virt);
+  uint32_t offset = VIRT_PAGE_OFFSET(virt);
+
+  // Page directory inicializada en address cr3
+  pd_entry_t *pd = (pd_entry_t *)CR3_TO_PAGE_DIR(cr3);
+  pd_entry_t pde = pd[pd_index];
+
+  if ((pde.attrs & MMU_P) == 0x0) {
+    // Page directory entry NOT PRESENT
+    // Debemos definir la page directory entry.
+
+    pde.pt = (mmu_kpfalloc(1) >> 12);
+    pde.attrs = attrs;
+    pd[pd_index] = pde;
+
+    // Y limpiamos posible basura para poder definir
+    // la page table
+    zero_page(MMU_ENTRY_PADDR(pde.pt));
+  }
+
+  // Si se pidio una pagina con permisos Nivel 3
+  // Debo incrementar el nivel del Page Directory Entry
+  pde.attrs = pde.attrs | attrs;
+  pd[pd_index] = pde;
+
+  pt_entry_t *pt = (pt_entry_t *)(MMU_ENTRY_PADDR(pde.pt));
+  pt_entry_t pte = pt[pt_index];
+
+  pte.page = (phy >> 12);
+  pte.attrs = attrs;
+  pt[pt_index] = pte;
+
+  // No olvidar limpiar la translation-lookup cache
+  tlbflush();
+}
+\end{lstlisting}
+
+\paragraph{Función `mmu_unmap_page'}
+
+Dado un `cr3' y una dirección virtual de memoria `virt', desmapea la página
+física correspondiente marcandola como ``no presente''\footnote{Esta función impacta fuertemente el rendimiento del sistema ya que invalida todo
+	el translation lookaside buffer (TLB) cada vez que es llamada.}.
+
+\begin{lstlisting}[
+  language=C,
+  caption=src/mmu.c:mmu_unmap_page,
+  breaklines]
+paddr_t mmu_unmap_page(uint32_t cr3, vaddr_t virt) {
+  uint32_t pd_index = VIRT_PAGE_DIR(virt);
+  uint32_t pt_index = VIRT_PAGE_TABLE(virt);
+
+  pd_entry_t *pd = (pd_entry_t *)CR3_TO_PAGE_DIR(cr3);
+  pd_entry_t pde = pd[pd_index];
+
+  pt_entry_t *pt = (pt_entry_t *)MMU_ENTRY_PADDR(pde.pt);
+  pt_entry_t pte = pt[pt_index];
+
+  // Setear la page como no presente
+  pte.attrs = pte.attrs & ~((uint32_t)1 << 0);
+  pt[pt_index] = pte;
+
+  tlbflush();
+
+  return MMU_ENTRY_PADDR(pte.page);
+}
+\end{lstlisting}
+
+\paragraph{Función `mmu_kpfalloc'}
+
+Kernel page frame allocator.
+
+Dado un número de páginas, busca una secuencia de esa cantidad de páginas libres
+contiguas en el bitmap de área kernel, las reserva y devuelve la dirección
+física de la primera página.
+
+\begin{lstlisting}[
+  language=C,
+  caption=src/mmu.c:mmu_kpfalloc,
+  breaklines]
+paddr_t mmu_kpfalloc(size_t pages) {
+  // Search for free contiguous pages on kernel space bitmap.
+  size_t bitpos =
+      bitmap_search_seq((byte *)kpage_bitmap, false, pages, PAGE_SIZE);
+
+  // Set the bits for the selected pages
+  for (uint32_t i = 0; i < pages; i++) {
+    bitmap_set((byte *)kpage_bitmap, bitpos + i);
+  }
+
+  return (paddr_t)(bitpos * PAGE_SIZE + KERNEL_FREE_PAGES_START);
+}
+\end{lstlisting}
+
+\paragraph{Función `mmu_upfalloc'}
+
+User page frame allocator.
+
+Dado un número de páginas, busca una secuencia de esa cantidad de páginas libres
+contiguas en el bitmap de área de usuario, las reserva y devuelve la dirección
+física de la primera página.
+
+\begin{lstlisting}[
+  language=C,
+  caption=src/mmu.c:mmu_upfalloc,
+  breaklines]
+paddr_t mmu_upfalloc(size_t pages) {
+  // Search for free contiguous pages on user space bitmap.
+  size_t bitpos =
+      bitmap_search_seq((byte *)upage_bitmap, false, pages, PAGE_SIZE);
+
+  // Set the bits for the selected pages
+  for (uint32_t i = 0; i < pages; i++) {
+    bitmap_set((byte *)upage_bitmap, bitpos + i);
+  }
+
+  return (paddr_t)(bitpos * PAGE_SIZE + USER_FREE_PAGES_START);
+}
+\end{lstlisting}
+
+\paragraph{Función `mmu_pfalloc'}
+
+Page frame allocator.
+
+Dada una tarea `task_id' y un número de páginas `n', busca una secuencia de `n'
+páginas libres contiguas en el bitmap de espacio virtual de la tarea `task_id'.
+Luego por cada dirección virtual de página mapea la primera página libre en el
+área de usuario. Ver figura \ref{fig:mmu_pfalloc}.
+
+\begin{lstlisting}[
+  language=C,
+  caption=src/mmu.c:mmu_pfalloc,
+  breaklines]
+void *mmu_pfalloc(task_id_t task_id, size_t pages) {
+  task_block_t *tb = get_task_block(task_id);
+  size_t cr3 = tb->cr3;
+  byte *task_bitmap = tb->vspace_bitmap;
+
+  // Search for free contiguous pages on virtual space bitmap.
+  size_t vbitpos =
+      bitmap_search_seq((byte *)task_bitmap, false, pages, PAGE_SIZE);
+
+  // For each virtual space page, search for a physical page and map it.
+  for (uint32_t i = 0; i < pages; i++) {
+    bitmap_set((byte *)task_bitmap, vbitpos + i);
+
+    // Search for free page on physical user space bitmap and set it.
+    paddr_t paddr = (paddr_t)mmu_upfalloc(1);
+
+    // Compute the virtual address for selected page.
+    vaddr_t vaddr = (vbitpos + i) * PAGE_SIZE + TASK_DATA_PAGES_START;
+
+    // Map the selected pages
+    mmu_map_page(cr3, vaddr, paddr, MMU_P | MMU_W | MMU_U);
+  }
+
+  tb->used_pages += pages;
+  return (void *)(vbitpos * PAGE_SIZE + TASK_DATA_PAGES_START);
+}
+\end{lstlisting}
+
+\begin{figure*}
+	\caption{Función mmu_pfalloc}
+	\label{fig:mmu_pfalloc}
+	\centering
+	\resizebox{\linewidth}{!}{
+		\includesvg[pretex=\Large]{../../img/mmu_pfalloc.svg}
+	}
+\end{figure*}
+
+\paragraph{Función `mmu_pffree'}
+
+Page frame free.
+
+Dada una tarea `task_id' y una dirección virtual de página `virt', la libera en
+el bitmap de la tarea `task_id', la libera en el bitmap de área de usuario y la
+desmapea.
+
+\begin{lstlisting}[
+  language=C,
+  caption=src/mmu.c:mmu_pffree,
+  breaklines]
+void mmu_pffree(task_id_t task_id, vaddr_t virt) {
+  kassert(virt % PAGE_SIZE == 0, "vaddr is not a page frame address.");
+  task_block_t *tb = get_task_block(task_id);
+  uint32_t cr3 = tb->cr3;
+  byte *task_bitmap = tb->vspace_bitmap;
+  uint32_t pd_index = VIRT_PAGE_DIR(virt);
+  uint32_t pt_index = VIRT_PAGE_TABLE(virt);
+
+  pd_entry_t *pd = (pd_entry_t *)CR3_TO_PAGE_DIR(cr3);
+  pd_entry_t pde = pd[pd_index];
+
+  pt_entry_t *pt = (pt_entry_t *)MMU_ENTRY_PADDR(pde.pt);
+  pt_entry_t pte = pt[pt_index];
+
+  paddr_t phy = MMU_ENTRY_PADDR(pte.page);
+
+  size_t bitpos = (phy - USER_FREE_PAGES_START) / PAGE_SIZE;
+  size_t task_bitpos = (virt - USER_FREE_PAGES_START) / PAGE_SIZE;
+
+  bitmap_reset((byte *)upage_bitmap, bitpos);
+  bitmap_reset(task_bitmap, task_bitpos);
+  mmu_unmap_page(cr3, virt);
+  tb->used_pages -= 1;
+}
+\end{lstlisting}
+
+\subsubsection{Posibles mejoras}
+
+\begin{enumerate}
+	\item{Muchas partes del kernel aún utilizan regiones de memoria mapeadas
+	      estáticamente porque así era diseñado el kernel de AyOC2. Aquí se podría
+	      utilizar el mapa de memoria que entrega el bootloader.}
+	\item{Evitar refrescar el TLB entero cada vez que se mapea o desmapea una página.}
+	\item{Implementar el allocator de K\&R que se implementó para la mini-libc de tareas
+	      de usuario, pero para uso interno del kernel. Permitiendo un uso más eficiente
+	      de la memoria.}
+	\item{Utilizar spinlocks, semáforos y otras estructuras defensivas para los
+	      accesos a las estructuras, como los bitmaps.}
+	\item{No dividir más entre páginas de kernel y de usuario. La MMU podría seguirlas
+	      mezcladas.}
+	\item{La función del bitmap de espacio virtual puede ser cumplida por el page
+	      directory y las page tables. Liberando al menos una página por tarea.}
+	\item{Pobre encapsulamiento. Las funciones `mmu_pfalloc' y `mmu_pffree' no deberían
+	      tener que buscar el CR3 y el bitmap de tarea en el módulo de tareas. Sino, que
+	      deberían recibirlo por parámetro.}
+\end{enumerate}
+
+\subsubsection{Referencias}
+
+\begin{enumerate}
+	\item{\href{https://wiki.osdev.org/Memory_Map_(x86)}{OSDev.org: Memory map}}
+	\item{\href{https://wiki.osdev.org/Page_Frame_Allocation#Bitmap}{OSDev.org: Page frame allocation > Bitmap}}
+\end{enumerate}
+
+\subsection{Syscalls}
+
+\subsubsection{Descripción}
+
+La capa de syscalls provee a las tareas de usuario funciones para interactuar
+con el kernel, requerir o liberar recursos, leer o escribir archivos y disparar
+tareas nuevas o finalizar su propia ejecución.
+
+Causan un cambio de privilegio al ring 0 en el procesador, mientras que las
+tareas se ejecutan en el ring 3, completamente aisladas en su espacio de
+memoria.
+
+\subsubsection{Decisiones de diseño}
+
+En el kernel de AyOC2 cada syscall era asignada a un número de entrada de la
+tabla de descriptores de interrupción (IDT) del procesador. Pero un simple
+vistazo curioso a la lista de syscalls de un sistema operativo de uso general
+como Linux (`man 2 syscalls`) dispara la siguiente pregunta: \emph{¿Cómo es posible?
+	Si el procesador solo tiene 256 interrupciones posibles... ¡Y además solo 224 de
+	ellas están disponibles para uso externo!}
+
+Otro vistazo curioso soluciona este dilema. Pero esta vez es al código fuente de
+Linux. Hace veintidós años Linus Torvalds subió 6 millones de líneas de código a
+github, entre las cuales en el archivo
+\href{https://github.com/torvalds/linux/blame/v2.6.12/include/asm-i386/unistd.h}{`unistd.h'}
+se encuentra la respuesta.
+
+Así que se eligió pararse sobre los hombros de los gigantes y copiar la técnica.
+Sin olvidar estudiarla para poder entenderla y utilizarla correctamente.
+
+La solución es utilizar un solo vector de interrupción. En este caso el 0x80
+(128). Además se define una tabla que asigna un número a cada syscall posible
+en nuestro sistema. Por ejemplo:
+
+\colorbox[RGB]{240,240,240}{
+	\begin{tabular}{ c l }
+		\hline
+		Número & Syscall \\
+		\hline
+		0      & reboot  \\
+		1      & mmap    \\
+		2      & munmap  \\
+	\end{tabular}
+}
+
+Y definir un orden de asignación de los parámetros de la syscall a los registros
+disponibles en el procesador. El orden es:
+
+\begin{enumerate}
+	\item{`eax' es el número de syscall.}
+	\item{`ebx' es el primer parámetro.}
+	\item{`ecx' es el segundo parámetro.}
+	\item{`edx' es el tercer parámetro.}
+	\item{`esi' es el cuarto parámetro.}
+	\item{`edi' es el quinto parámetro.}
+	\item{`ebp' es el sexto parámetro. (Sí, el base pointer. Hay un truco escondido acá).}
+
+\end{enumerate}
+
+Siguiendo este protocolo, las tareas pueden realizar system calls de hasta
+seis parámetros (Aún no conozco un caso que requiera más) y el kernel los
+interpreta según el contenido del registro `eax`.
+
+
 
 \end{document}
