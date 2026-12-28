@@ -301,7 +301,6 @@ SECTIONS {
 :
 :
 }
-
 ```
 
 El primer tag definido es el **address tag** que define, entre otras cosas,
@@ -337,7 +336,7 @@ A20 enabled. CR0.PG cleared. CR0.PE enabled.
 
 Con esto hecho, se carga la GDT, se realiza el `jmp far` a la etiqueta
 `modo_protegido`, se inicializan los registros de segmento, se inicializa el
-stack de kernel y se salta a `cmain` en `src/kernel.c`.
+stack de kernel y se salta a la función `cmain` en `src/kernel.c`.
 
 `src/bootloader/multiboot2/boot.S`
 

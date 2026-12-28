@@ -4,15 +4,46 @@
 \author{Francisco J. Alcalde Bessia}
 \date{Diciembre 2026}
 
-
+\setcounter{secnumdepth}{4}
+\setcounter{tocdepth}{4}
 
 \usepackage[spanish]{babel}
+\usepackage[T1]{fontenc}
+\catcode`\_=12
 \usepackage{hyperref}
 \usepackage{dirtree}
 \usepackage{svg}
 \usepackage{xcolor}
 \usepackage{tcolorbox}
+\usepackage{graphicx}
+\usepackage[bf]{titlesec}
 \usepackage{listings}
+\lstloadlanguages{[x86masm]Assembler,[ANSI]C}
+\definecolor{codegreen}{rgb}{0,0.3,0}
+\definecolor{codegray}{rgb}{0.3,0.3,0.3}
+\definecolor{codepurple}{rgb}{0.58,0,0.82}
+\definecolor{backcolour}{rgb}{0.95,0.95,0.92}
+\lstdefinestyle{mystyle}{
+    backgroundcolor=\color{backcolour},
+    commentstyle=\color{codegreen},
+    keywordstyle=\color{magenta},
+    numberstyle=\tiny\color{codegray},
+    stringstyle=\color{codepurple},
+    basicstyle=\ttfamily\footnotesize,
+    breakatwhitespace=false,
+    breaklines=true,
+    captionpos=b,
+    keepspaces=true,
+    numbers=left,
+    numbersep=5pt,
+    showspaces=false,
+    showstringspaces=false,
+    showtabs=false,
+    tabsize=2,
+    inputencoding=utf8,
+    extendedchars=\true
+}
+\lstset{style=mystyle}
 % \usepackage{showframe}
 % \usepackage[top=1in, bottom=1.25in, left=1.25in, right=1.25in]{geometry}
 
@@ -29,6 +60,16 @@ arc=0pt,
 outer arc=0pt
 }
 
+% Source - https://tex.stackexchange.com/a/20892
+% Posted by egreg
+% Retrieved 2026-12-28, License - CC BY-SA 3.0
+
+\makeatletter
+\newcommand{\escapeus}{\begingroup\@makeother\_\@escapeus}
+\newcommand*{\@escapeus}[1]{#1\endgroup}
+\makeatother
+
+
 \begin{document}
 \maketitle
 
@@ -40,6 +81,7 @@ outer arc=0pt
 
 \tableofcontents
 \listoffigures
+\lstlistoflistings
 
 
 \section{Introducción general}
@@ -227,14 +269,13 @@ cátedra.
 
 Tareas de usuario y su ``librería estándar de C'' en \verb|src/utasks/lib|.
 
-\newpage
 \section{Introducción teórica}
 
 En esta sección se describe el estado del arte, funcionamiento y detalles de
 implementación de los módulos que componen el kernel. Un diagrama de alto nivel
 se puede ver en la figura \ref{fig:highlevel_diagram}.
 
-\begin{figure}[htb!]
+\begin{figure}[htb]
 	\caption{Diagrama de alto nivel}
 	\label{fig:highlevel_diagram}
 	\includesvg[width=\linewidth]{../../img/highlevel_diagram.svg}
@@ -339,23 +380,626 @@ Estos valores se encuentran definidos en el archivo
 `src/bootloader/multiboot2/multiboot2.h' y su inicialización se encuentra en
 `src/bootloader/multiboot2/boot.S', en la etiqueta `multiboot\_header'.
 
-\newpage
-\begin{lstlisting}[language=Assembler,caption=src/bootloader/multiboot2/boot.S]
-	/*  Multiboot header. */
-	multiboot_header:
-	/*  magic */
-	.long MULTIBOOT2_HEADER_MAGIC
-	/*  ISA: i386 */
-	.long MULTIBOOT_ARCHITECTURE_I386
-	/*  Header length. */
-	.long multiboot_header_end - multiboot_header
-	/*  checksum */
-	.long -(MULTIBOOT2_HEADER_MAGIC + MULTIBOOT_ARCHITECTURE_I386
-	+ (multiboot_header_end - multiboot_header))
+\begin{lstlisting}[
+  language=C,
+  caption=src/bootloader/multiboot2/boot.S.1,
+  breaklines]
+/*  Multiboot header. */
+multiboot_header:
+/*  magic */
+.long MULTIBOOT2_HEADER_MAGIC
+/*  ISA: i386 */
+.long MULTIBOOT_ARCHITECTURE_I386
+/*  Header length. */
+.long multiboot_header_end - multiboot_header
+/*  checksum */
+.long -(MULTIBOOT2_HEADER_MAGIC + MULTIBOOT_ARCHITECTURE_I386
++ (multiboot_header_end - multiboot_header))
 \end{lstlisting}
 
 En el archivo de reglas de linkeo `src/bootloader/multiboot2/linker.ld' se
 inserta el header donde el bootloader pueda encontrarlo.
 
+\begin{lstlisting}[
+  caption=src/bootloader/multiboot2/linker.ld,
+  breaklines]
+SECTIONS {
+ . = 4K;
+
+ _kernel_start_ = .;
+ .text.boot : {
+   src/bootloader/multiboot2/boot.o (.text)
+ }
+:
+:
+}
+\end{lstlisting}
+
+El primer tag definido es el \textbf{address tag} que define, entre otras cosas,
+donde comienza el segmento de texto. Y el campo `load\_addr' apunta al offset de
+la etiqueta `\_start'.
+
+\begin{quotation}
+	\begin{graybox}
+		load\_addr
+
+		Contains the physical address of the beginning of the text segment. \ldots
+	\end{graybox}
+\end{quotation}
+
+\begin{lstlisting}[
+  caption=src/bootloader/multiboot2/boot.S.2,
+  breaklines]
+  address_tag_start:
+        .short MULTIBOOT_HEADER_TAG_ADDRESS
+        .short MULTIBOOT_HEADER_TAG_OPTIONAL
+        .long address_tag_end - address_tag_start
+        /*  header_addr */
+        .long multiboot_header
+        /*  load_addr */
+        .long _start
+        /*  load_end_addr */
+        .long _edata
+        /*  bss_end_addr */
+        .long _end
+address_tag_end:
+  \end{lstlisting}
+
+Con estos datos el bootloader se encarga de preparar el CPU y lo devuelve en el
+\href{https://www.gnu.org/software/grub/manual/multiboot2/multiboot.html#I386-machine-state}{estado especificado}.
+A20 enabled. CR0.PG cleared. CR0.PE enabled.
+Con esto hecho, se carga la GDT, se realiza el `jmp far' a la etiqueta
+`modo\_protegido', se inicializan los registros de segmento, se inicializa el
+stack de kernel y se salta a `cmain' en el archivo src/kernel.c.
+
+\begin{lstlisting}[
+  caption=src/bootloader/multiboot2/boot.S.3,
+  breaklines]
+_start:
+  jmp multiboot_entry
+:
+:
+multiboot_entry:
+  /*  Temporal stack pointer for passing arguments to C function
+  print_multiboot2.
+  The _tmp_stack_ symbol is defined in the halt_message section. */
+  movl $(tmp_stack + STACK_SIZE), %esp
+
+  /*  Reset EFLAGS. */
+  pushl $0
+  popf
+
+  /*  Push the pointer to the Multiboot information structure. */
+  pushl %ebx
+  /*  Push the magic value. */
+  pushl %eax
+
+  call EXT_C(print_multiboot2)
+  /* load_gdt defined in kernel.c */
+  call EXT_C(load_gdt)
+
+  ljmp $CS_RING_0_SEL, $modo_protegido
+
+.align 32
+modo_protegido:
+  movl $DS_RING_0_SEL, %eax
+  movl %eax, %ds
+  movl %eax, %es
+  movl %eax, %gs
+  movl %eax, %fs
+  movl %eax, %ss
+
+  /*  Initialize the kernel stack. */
+  movl $STACK_START, %esp
+  movl $STACK_START, %ebp
+
+  call EXT_C(cmain)
+
+  \end{lstlisting}
+
+En la función C inicial del kernel inicializaremos todos los módulos que
+componen el fOS en el siguiente orden:
+
+\begin{enumerate}
+	\item{Teclado}
+	\item{Pantalla}
+	\item{MMU}
+	\item{TSS}
+	\item{VFS}
+	\item{Scheduler}
+	\item{Tareas}
+	\item{IDT}
+	\item{PIC}
+	\item{Módulos de booteo (solo el ramdisk por ahora)}
+\end{enumerate}
+
+Y saltaremos a la tarea IDLE. Ver figura \ref{fig:multiboot2_sequence}.
+
+\begin{lstlisting}[
+  language=C,
+  caption=src/kernel.c:cmain,
+  breaklines]
+// Kernel starting point.
+// We can assume we are in 32 bit protected mode. A20 enabled.
+void cmain() {
+  kb_init();
+  terminal_init();
+  kprintf("Kernel code: start: 0x%x, end: 0x%x\n", &_kernel_start_,
+          &_kernel_end_);
+  mmu_init(); // WARN: NO MMU BEFORE THIS POINT!
+  tss_init();
+  vfs_init();
+  sched_init();
+  tasks_init();
+  idt_init();
+  load_idt();
+  pic_reset();
+  pic_enable();
+  set_up_pit(2048);
+  init_modules();
+
+  // File system stuff.
+  // For now we have a Virtual File System layer and a driver for USTAR format
+  // which we will use as a file-system in read-only mode.
+  // The steps needed are:
+  //  1. Initialize the VFS structures. (Which we did earlier.)
+  //  2. Update the driver's fs_start variable so it knows where to look for.
+  module_t *ramdisk_mod = get_module_by_type(RAMDISK);
+  kprintf("Initramfs loaded at: 0x%x\n", (void *)ramdisk_mod);
+  ustar_fs_init(ramdisk_mod->mod_start);
+
+  jump_to_idle_task();
+  while (true) {
+  }
+}
+\end{lstlisting}
+
+\begin{figure}[htbp]
+	\caption{Secuencia de booteo}
+	\label{fig:multiboot2_sequence}
+	\resizebox{\linewidth}{!}{
+		\includesvg[pretex=\huge]{../../img/multiboot2_sequence.svg}
+	}
+\end{figure}
+
+\subsubsection{Posibles mejoras}
+
+\begin{itemize}
+	\item{Mejoras de inicialización de módulos de booteo. La implementación actual es
+	      place-holder.}
+
+	\item{Utilizar el
+	      \href{https://www.gnu.org/software/grub/manual/multiboot2/multiboot.html#Memory-map}{mapa de memoria}
+	      entregado por GRUB para cada parte del kernel.}
+\end{itemize}
+
+\subsubsection{Referencias}
+
+\begin{itemize}
+	\item{\href{https://www.gnu.org/software/grub/manual/multiboot2/multiboot.html}{Multiboot2 manual}}
+	\item{\href{https://www.gnu.org/software/grub/manual/multiboot2/multiboot.html#multiboot2_002eh}{multiboot2.h}}
+	\item{\href{https://www.gnu.org/software/grub/manual/multiboot2/multiboot.html#boot_002eS}{boot.S}}
+	\item{\href{https://www.gnu.org/software/grub/manual/multiboot2/multiboot.html#kernel_002ec}{kernel.c}}
+\end{itemize}
+
+\subsection{Unidad de tareas (TASKS) y Scheduler}
+
+\subsubsection{Descripción}
+
+La unidad de tareas toma la función de creación y destrucción de tareas, de
+manejar el bucle de ejecución de tareas, de enviar el input de usuario a la
+tarea seleccionada, de dibujar en pantalla el output de la tarea seleccionada y
+de mantener la tabla de \textbf{task blocks} que contienen datos de cada tarea.
+
+En el caso de fOS el scheduler puede ser considerado parte del módulo de
+tareas por su dependencia directa con las estructuras de datos y su pequeño
+alcance.
+
+\subsubsection{Decisiones de diseño}
+
+Originalmente el kernel de AyOC2 corría y mostraba cuatro tareas en simultáneo,
+dividiendo la pantalla en una grilla. Todas las tareas recibían entrada de
+usuario en simultáneo.
+
+Pero lo que yo envisionaba es:
+
+\begin{itemize}
+	\item{Seleccionar qué tarea se muestra por pantalla.}
+	\item{Sólo la tarea seleccionada recibe entrada de usuario.}
+	\item{Las tareas deben poder finalizar y liberar los recursos utilizados.}
+	\item{Cada tarea debe tener un archivo de entrada y salida. O sea, standard input
+	      y standard output.}
+	\item{Utilizar la primera y última línea de la pantalla para mostrar datos internos
+	      del kernel.}
+\end{itemize}
+
+Además del comportamiento, el diseño está inspirado por Linux e informado por mi
+entendimiento de ese sistema operativo. A cada paso consultaba los manuales (Por
+ejemplo: `man 2 open'), foros y artículos en internet, el chat de Telegram de
+Linux de la facultad y eventualmente el código fuente de Linux.
+
+Juntando todas estas ideas, se crea una estructura que representa una tarea en
+el kernel (`task\_block') y se crea una tabla que contiene todas las tareas
+creadas.
+
+La estructura debe poseer la información necesaria para saber si la tarea debe
+ser ejecutada, saber qué recursos está utilizando y poseer campos indispensables
+por implementación como el CR3.
+
+Luego el scheduler consultará la tabla de tareas por sus estados, de esta forma
+sabiendo cuáles ejecutar.
+
+\subsubsection{Implementación}
+
+\paragraph{struct `task\_block\_t'}
+
+Los contenidos del task\_block son los siguientes
+
+\begin{itemize}
+	\item{El identificador único de la tarea. Es también la posición en la tabla de
+	      task blocks.}
+	\item{El selector de la entrada de GDT.}
+	\item{La dirección del directorio de páginas (CR3).}
+	\item{El tipo de tarea. (KERNEL o USER).}
+	\item{El estado del `task\_block' para el Scheduler. (FREE\_SLOT, RUNNABLE o PAUSED).}
+	\item{La dirección virtual de comienzo del código.}
+	\item{La dirección física del bitmap de memoria virtual.}
+	\item{La cantidad de páginas de memoria utilizadas.}
+	\item{La lista de archivos abiertos.}
+\end{itemize}
+
+\begin{lstlisting}[
+  language=C,
+  caption=src/tasks.h:task_block_t,
+  breaklines]
+typedef struct task_block_t {
+  task_id_t id;        // task_id.
+  int16_t selector;    // Task gdt selector
+  uint32_t cr3;        // Task page directory address
+  task_type_t type;    // Task type (KERNEL | USER)
+  task_state_t state;  // Should the scheduler run this task?
+  vaddr_t entry;       // Virtual address of the code entry
+  byte *vspace_bitmap; // Physical address of the user page frame management bitmap
+  size_t used_pages;   // Amount of used pages
+  int open_fds[TASKS_MAX_OPEN_FILES];
+} task_block_t;
+\end{lstlisting}
+
+\paragraph{Creación de una tarea de usuario}
+
+Para lanzar una tarea de usuario se utiliza la función `create\_user\_task' con
+la dirección virtual del comienzo del código como parámetro. La función
+realiza los siguientes pasos:
+
+\begin{enumerate}
+	\item{Se buscan entradas de GDT y task block libres.}
+	\item{Se inicializa una page directory donde se mapea el kernel.}
+	\item{Se inicializa el bitmap de direcciones virtuales de memoria.}
+	\item{Se inicializa el stack de usuario.}
+	\item{Se crea una entrada de TSS con el CR3 y la dirección virtual de comienzo del
+	      código.}
+	\item{Se completa el task block con la información de la nueva tarea.}
+	\item{Se inicializan los archivos por defecto, standard input y standard output.}
+\end{enumerate}
+
+Y se retorna el identificador de la tarea.
+
+Luego de crear la tarea se espera que se mapeen en memoria todas las secciones
+necesarias para ejecutarla y finalmente se habilite la tarea con
+`sched\_enable\_task'.
+
+\paragraph{Función `create\_user\_task'}
+
+\begin{lstlisting}[
+  language=C,
+  caption=src/tasks.c:create_user_task,
+  breaklines]
+size_t create_user_task(vaddr_t entry) {
+  size_t gdt_id = tasks_get_free_gdt_id();
+  size_t task_id = tasks_get_free_task_id();
+  task_block_t *tb = task_blocks + task_id;
+
+  uint32_t cr3 = mmu_init_task_dir();
+  mmu_map_kernel(cr3);
+  paddr_t vspace_bitmap = (paddr_t)mmu_kpfalloc(1);
+  mmu_map_vspace_bitmap(cr3, (paddr_t)vspace_bitmap);
+  paddr_t user_stack = (paddr_t)mmu_kpfalloc(1);
+  mmu_map_user_stack(cr3, user_stack);
+
+  tss_tasks[task_id] = tss_create_user_task(cr3, entry);
+  gdt[gdt_id] = tss_gdt_entry_for_task(&tss_tasks[task_id]);
+
+  // Task block
+  tb->id = task_id;
+  tb->selector = gdt_id << 3;
+  tb->cr3 = cr3;
+  tb->type = TASK_USER;
+  tb->state = TASK_PAUSED;
+  tb->entry = entry;
+  tb->vspace_bitmap = (byte *)vspace_bitmap;
+  tb->used_pages = 5; // TODO:Check how much memory we use at task creation.
+
+  task_init_fds(task_id);
+
+  return task_id;
+}
+\end{lstlisting}
+
+\paragraph{Bucle de ejecución}
+
+El Scheduler ordena las tareas de manera Round-Robin sin prioridades. Cada vez
+que ocurre una interrupción de reloj se busca la siguiente tarea disponible en
+la tabla de task blocks (O sea, su estado es `TASK\_RUNNABLE') y se ejecuta el
+`jmp far' a su selector.
+
+Por la naturaleza cíclica de la ejecución, la próxima tarea necesariamente
+tiene el instruction pointer (eip) del procesador en la siguiente instrucción
+de la función de interrupción de reloj (`\_isr32'). \footnote{Excepto cuando
+	la tarea fue recientemente creada y es la primera vez que se la ejecuta. En ese
+	caso, el eip será la dirección virtual de comienzo del código.}
+
+Antes de volver al código de la tarea con `iret', se ejecuta `tasks\_update'.
+Esta función se encarga de enviar el input de usuario al standard input de la
+tarea y de actualizar la pantalla con el standard output.
+
+Y finalmente, se ejecuta el código de la tarea hasta la próxima interrupción
+de reloj. Ver figura \ref{fig:tasks_loop}.
+
+\paragraph{Función `\_isr32'}
+
+Atiende la interrupción de reloj y salta a la próxima tarea en el ciclo de
+ejecución de tareas. Si no hay ninguna disponible, continua con la tarea
+actual. Antes de finalizar, llama la función `tasks_update'.
+Ver sección: \ref{par:función_tasks_update}.
+
+\begin{lstlisting}[
+  caption=src/isr.asm:_isr32,
+  inputencoding=utf8,
+  breaklines]
+;; Rutina de atención del RELOJ
+global _isr32
+_isr32:
+    pushad
+    ; 1. Le decimos al PIC que vamos a atender la interrupción
+    call pic_finish1
+    call next_clock
+    ; 2. Realizamos el cambio de tareas en caso de ser necesario
+    call sched_next_task
+    cmp ax, 0
+    je .fin
+
+    str bx
+    cmp ax, bx
+    je .fin
+
+    mov word [sched_task_selector], ax
+    jmp far [sched_task_offset]
+
+    ;; Todas las tareas continuan su ejecución desde este punto
+    .fin:
+    ; 3. Actualizamos las estructuras compartidas ante el tick del reloj
+    call tasks_tick
+    ; 4. Ejecutamos el ciclo de la tarea
+    call tasks_update
+    popad
+    iret
+\end{lstlisting}
+
+\paragraph{Función `tasks\_update'}
+\label{par:función_tasks_update}
+
+Actualiza el input de usuario y la pantalla.
+
+\begin{lstlisting}[
+  language=C,
+  caption=src/tasks.c:tasks_update,
+  breaklines]
+void tasks_update(void) {
+  tasks_gather_input();
+  tasks_screen_update();
+}
+\end{lstlisting}
+
+\paragraph{Función `tasks\_gather\_input'}
+
+Lee un caracter del buffer del controlador de teclado y lo escribe en el
+standard input de la tarea seleccionada.
+
+\begin{lstlisting}[
+  language=C,
+  caption=src/tasks.c:tasks_gather_input,
+  breaklines]
+void tasks_gather_input(void) {
+  task_block_t *sel_tb = &task_blocks[selected_task];
+
+  if (sel_tb->state == TASK_SLOT_FREE) {
+    return;
+  }
+
+  // Gather input
+  char input = '\0';
+  size_t keyboard_fd = vfs_keyboard_fd();
+  int read_bytes = vfs_read(keyboard_fd, &input, 1);
+
+  // Pass input
+  vfs_write(sel_tb->open_fds[STDIN_FILENO], &input, read_bytes);
+}
+\end{lstlisting}
+
+\paragraph{Función `tasks\_screen\_update'}
+
+Lee hasta 32 bytes del archivo standard output de la tarea seleccionada y
+actualiza la pantalla.
+
+\begin{lstlisting}[
+  language=C,
+  caption=src/tasks.c:tasks_screen_update,
+  breaklines]
+void tasks_screen_update(void) {
+  // Read standard output from the selected task
+  task_block_t *sel_tb = &task_blocks[selected_task];
+
+  if (sel_tb->state != TASK_SLOT_FREE) {
+    int stdout_fd = sel_tb->open_fds[STDOUT_FILENO];
+    char data[32] = {'\0'};
+    int bytes_read = vfs_read(stdout_fd, data, 32);
+    int term_fd = vfs_terminal_fd();
+    vfs_write(term_fd, data, bytes_read);
+  }
+
+  // Show other things on the screen
+  :
+  :
+}
+\end{lstlisting}
+
+\begin{figure*}
+	\caption{Ciclo de tareas y scheduler}
+	\label{fig:tasks_loop}
+	\centering
+	\resizebox{\linewidth}{!}{
+		\includesvg[pretex=\huge]{../../img/tasks_loop.svg}
+	}
+\end{figure*}
+
+\paragraph{Destrucción de tareas}
+
+Cuando se desea destruir una tarea de usuario se ejecutan los siguientes pasos:
+
+\begin{enumerate}
+	\item{Se liberan todas las páginas de usuario utilizadas. Para eso se utiliza el
+	      bitmap de direcciones virtuales de página y se liberan una a una.}
+	\item{(TODO) Se liberan todas las páginas utilizadas por el kernel para esta
+	      tarea, como para standard input y standard output.}
+	\item{Se libera la página de kernel utilizada para el bitmap de direcciones
+	      virtuales de páginas.}
+	\item{Se limpia el bit `Present' de la GDT.}
+	\item{Se marca el task block como `TASK_SLOT_FREE'.}
+\end{enumerate}
+
+\paragraph{Función `end_utask'}
+
+Dado un `task_id' libera los recursos utilizados por la tarea y la quita del
+ciclo de ejecución de tareas (De-schedule).
+
+Devuelve un código de finalización que no es utilizado en la actual
+implementación de fOS.
+
+\begin{lstlisting}[
+  language=C,
+  caption=src/tasks.c:end_utask,
+  breaklines]
+size_t end_utask(task_id_t task_id) {
+  size_t gdt_id;
+  task_block_t *tb = &task_blocks[task_id];
+
+  // --- Free all used memory
+  // mmu_free_all(tb->vspace_bitmap);
+  byte *bmp = tb->vspace_bitmap;
+  // The first page is the vspace bitmap, if we unmap it, then we can't read
+  // from it anymore...
+  // So we start at the second page:
+  size_t start = 1;
+  size_t vbitpos = bitmap_search(bmp, true, start, PAGE_SIZE);
+  while (vbitpos != BITMAP_BIT_NOT_FOUND) {
+    vaddr_t virt = vbitpos * PAGE_SIZE + TASK_DATA_PAGES_START;
+    mmu_pffree(task_id, virt);
+    vbitpos = bitmap_search(bmp, true, vbitpos, PAGE_SIZE);
+  }
+
+  // TODO: Free used kernel memory (stdin, stdout).
+
+  // We still need to free the kernel page used for the vspace bitmap:
+  mmu_kpffree((paddr_t)tb->vspace_bitmap);
+
+  // --- Freed all used memory
+
+  // Unset this task's GDT entry 'Present' bit.
+  gdt_id = tb->selector >> 3;
+  gdt[gdt_id].p = 0;
+
+  // Deschedule task
+  tb->state = TASK_SLOT_FREE;
+
+  // wait a sec..
+  return 0;
+}
+\end{lstlisting}
+
+\paragraph{Seleccionar una tarea}
+
+Para poder seleccionar una tarea, se define una variable `selected_task' y se
+ejecuta la función `tasks_input_process' en cada interrupción de teclado. Si la
+tecla apretada es `<Tab>' se incrementa `selected_task' en uno y se corre el
+puntero de lectura del standard output al comienzo para que durante la próxima
+ejecución de `tasks_screen_update' se utilice la pantalla completa.
+Finalmente, se actualiza el buffer interno de eventos del controlador de
+teclado.
+
+\paragraph{Función `tasks_input_process'}
+
+Dado un scancode de parte de la interrupción de teclado, actualiza las
+las estructuras compartidas, captura las teclas reservadas como `<Tab>' y
+ejecuta sus funciones. Finalmente, pasa el scancode al controlador de
+teclado.
+
+\begin{lstlisting}[
+  language=C,
+  caption=,
+  breaklines]
+void tasks_input_process(uint8_t scancode) {
+  uint8_t *keyboard_state = (uint8_t *)&ENVIRONMENT->keyboard;
+  task_block_t *sel_tb = &task_blocks[selected_task];
+
+  // If user presses 'Tab' select next task
+  if (kb_get_kscancode(scancode) == KEY_TAB) {
+    selected_task = (selected_task + 1) % MAX_TASKS;
+    sel_tb = &task_blocks[selected_task];
+    terminal_clear();
+
+    if (sel_tb->state != TASK_SLOT_FREE) {
+      // FIXME: Probably impacting performance when the stdout grows too much.
+      // We just need to read enough to fill the screen with the last output.
+      // But right now we read the WHOOOLE thing.
+      size_t stdoutfd = sel_tb->open_fds[STDOUT_FILENO];
+      vfs_lseek(stdoutfd, 0, SEEK_SET);
+    }
+
+    return;
+  }
+
+  // Keyboard update internal buffer
+  kb_process_scancode(scancode);
+}
+\end{lstlisting}
+
+\paragraph{Tareas de kernel}
+
+Para las tareas de kernel, todos los procesos son similares, pero se utilizan
+menos recursos. Por ejemplo, no se utiliza un bitmap para direcciones
+virtuales.
+
+\subsubsection{Posibles mejoras}
+
+\begin{enumerate}
+	\item{Capacidad de bloquear ejecución de tareas con un nuevo estado `TASK_BLOCKED'
+	      para situaciones donde debemos esperar que los recursos estén disponibles.}
+	\item{Estructura de árbol de tareas. Una tarea podría disparar muchas subtareas de
+	      las cuales espera valores de retorno. Hoy en día no existe comunicación entre
+	      ellas.}
+	\item{Al cambiar de tarea seleccionada se lee mucho contenido del standard output
+	      y probablemente impacte el rendimiento. Se puede implementar una función que
+	      calcule el offset justo para utilizar toda la pantalla, y nada más.}
+\end{enumerate}
+
+\subsubsection{Referencias}
+
+\begin{enumerate}
+	\item{\href{https://en.wikipedia.org/wiki/Process_control_block}{Wikipedia:Process Control Block}}
+	\item{\href{https://linux-kernel-labs.github.io/refs/heads/master/lectures/processes.html}{linux-kernel-labs}}
+	\item{\href{https://dev.to/vadher_nikunj_47e8c86d866/taskstruct-in-the-linux-kernel-every-field-explained-5269}{Dev.to}}
+\end{enumerate}
+
+\subsection{Unidad de manejo de memoria (MMU)}
 
 \end{document}
