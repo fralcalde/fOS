@@ -11,3 +11,15 @@
 crosscompiler/
 build/
 .obsidian/
+
+# Latex
+docs/reporte/svg-inkscape
+docs/reporte/*.aux
+docs/reporte/*.fdb_latexmk
+docs/reporte/*.fls
+docs/reporte/*.lof
+docs/reporte/*.log
+docs/reporte/*.out
+docs/reporte/*.pdf
+docs/reporte/*.synctex.gz
+docs/reporte/*.toc
