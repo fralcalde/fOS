@@ -1424,7 +1424,7 @@ int vfs_mount(char *device, char *target, char *fs_type) {
 :
 ```
 
-##### Función `get_deepest_mounpoint`
+##### Función `get_mounpoint`
 
 Dado un path, devuelve un puntero al mounpoint "mas profundo" en la rama
 definida por el path.

@@ -431,6 +431,7 @@ la etiqueta `\_start'.
 \end{quotation}
 
 \begin{lstlisting}[
+  language={[x86masm]Assembler},
   caption=src/bootloader/multiboot2/boot.S.2,
   breaklines]
   address_tag_start:
@@ -456,6 +457,7 @@ Con esto hecho, se carga la GDT, se realiza el `jmp far' a la etiqueta
 stack de kernel y se salta a `cmain' en el archivo src/kernel.c.
 
 \begin{lstlisting}[
+  language={[x86masm]Assembler},
   caption=src/bootloader/multiboot2/boot.S.3,
   breaklines]
 _start:
@@ -521,6 +523,7 @@ Y saltaremos a la tarea IDLE. Ver figura \ref{fig:multiboot2_sequence}.
 \begin{lstlisting}[
   language=C,
   caption=src/kernel.c:cmain,
+  label=src/kernel.c:cmain,
   breaklines]
 // Kernel starting point.
 // We can assume we are in 32 bit protected mode. A20 enabled.
@@ -756,6 +759,7 @@ actual. Antes de finalizar, llama la función `tasks_update'.
 Ver sección: \ref{par:función_tasks_update}.
 
 \begin{lstlisting}[
+  language={[x86masm]Assembler},
   caption=src/isr.asm:_isr32,
   inputencoding=utf8,
   breaklines]
@@ -1251,6 +1255,7 @@ paddr_t mmu_upfalloc(size_t pages) {
 \end{lstlisting}
 
 \paragraph{Función `mmu_pfalloc'}
+\label{par:función_mmu_pfalloc}
 
 Page frame allocator.
 
@@ -1301,6 +1306,7 @@ void *mmu_pfalloc(task_id_t task_id, size_t pages) {
 \end{figure*}
 
 \paragraph{Función `mmu_pffree'}
+\label{par:función_mmu_pffree}
 
 Page frame free.
 
@@ -1379,6 +1385,7 @@ tareas se ejecutan en el ring 3, completamente aisladas en su espacio de
 memoria.
 
 \subsubsection{Decisiones de diseño}
+\label{subsubsec:decisiones_de_diseño}
 
 En el kernel de AyOC2 cada syscall era asignada a un número de entrada de la
 tabla de descriptores de interrupción (IDT) del procesador. Pero un simple
@@ -1427,8 +1434,425 @@ disponibles en el procesador. El orden es:
 
 Siguiendo este protocolo, las tareas pueden realizar system calls de hasta
 seis parámetros (Aún no conozco un caso que requiera más) y el kernel los
-interpreta según el contenido del registro `eax`.
+interpreta según el contenido del registro `eax'.
 
+\subsubsection{Implementación}
+
+El kernel tiene definidas las siguientes syscalls en `src/unistd.h'
+\footnote{``unistd'' significa ``Unix Standard''. Se utilizó el mismo nombre aunque
+el kernel no necesariamente siga el estándar.}.
+
+\colorbox[RGB]{240,240,240}{
+	\begin{tabular}{ c l }
+		\hline
+		Número & Syscall \\
+		\hline
+		0      & reboot  \\
+		1      & mmap    \\
+		2      & munmap  \\
+		3      & open \\
+		4      & read \\
+		5      & write \\
+		6      & close \\
+		7      & stat \\
+		8      & fstat \\
+		9      & execve \\
+		10     & exit \\
+	\end{tabular}
+}
+
+Implementadas con macros dependientes de la cantidad de parámetros. Por ejemplo,
+el macro `_syscall3' es para declarar syscalls que aceptan 3 parámetros.
+
+\begin{enumerate}
+  \item{`_syscall0'}
+  \item{`_syscall1'}
+  \item{`_syscall2'}
+  \item{`_syscall3'}
+  \item{`_syscall4'}
+  \item{`_syscall5'}
+  \item{`_syscall6'}
+\end{enumerate}
+
+\begin{lstlisting}[
+  language=C,
+  caption=src/unistd.h:_syscall3,
+  breaklines]
+#define _syscall3(ret_t, name, arg1_t, arg1, arg2_t, arg2, arg3_t, arg3)\
+  ret_t syscall_##name(arg1_t arg1, arg2_t arg2, arg3_t arg3) {\
+    long __res;\
+    __asm__ volatile("int $0x80"\
+                     : "=a"(__res)\
+                     : "0"(__NR_##name), "b"((arg1_t)(arg1)),\
+                       "c"((arg2_t)(arg2)), "d"((arg3_t)(arg3)));\
+    __syscall_return(ret_t, __res);\
+  }
+\end{lstlisting}
+
+Y en `src/unistd.c' el macro es utilizado de la siguiente forma.
+
+\begin{lstlisting}[
+  language=C,
+  caption=src/unistd.c:syscall_read,
+  breaklines]
+_syscall3(int, read, size_t, fd, void *, buf, size_t, count);
+\end{lstlisting}
+
+\paragraph{Interrupción 128 (0x80)}
+
+Es la función de entrada para todas las syscalls del kernel. Recibe los
+parámetros por orden de registros según lo expuesto en la sección 
+\ref{subsubsec:decisiones_de_diseño}.
+
+\begin{lstlisting}[
+  language={[x86masm]Assembler},
+  caption=src/isr.asm:_isr128,
+  breaklines]
+global _isr128
+_isr128:
+ pushad
+ push ebp
+ push edi
+ push esi
+ push edx
+ push ecx
+ push ebx
+ push eax
+ call syscall_handler
+ add esp, 4 * 7 ; Unstack all the syscall_handler arguments
+ mov [esp + offset_EAX], eax ; overwrite eax in stack
+ popad
+ iret
+\end{lstlisting}
+
+\paragraph{Función `syscall_handler'}
+
+Funciona como un demultiplexador que dependiendo del número de syscall, 
+interpreta los parámetros en el contexto correcto y ejecuta la función 
+esperada para esa syscall.
+
+\begin{lstlisting}[
+  language=C,
+  caption=src/syscalls.c:syscall_handler,
+  breaklines]
+long syscall_handler(long sysc_nr, long arg1, long arg2, long arg3, long arg4,
+                     long arg5, long arg6) {
+  long __res = 0;
+
+  switch (sysc_nr) {
+  case __NR_reboot:
+    kassert(false, "Syscall: reboot not supported yet. Crazy I know.");
+    break;
+
+  // syscall mmap
+  // Using this version of the syscall:
+  //  void *mmap(size_t length);
+  // arg1: size_t length
+  case __NR_mmap:
+    size_t mmap_bytes = (size_t)arg1;
+    size_t mmap_needed_pages = mmap_bytes / PAGE_SIZE + 1;
+    __res = (long)mmu_pfalloc(current_task, mmap_needed_pages);
+    break;
+  :
+  :
+  // Y mas casos...
+\end{lstlisting}
+
+\subsubsection{Posibles mejoras}
+
+\begin{enumerate}
+  \item{Validación de los parámetros recibidos. Matar la tarea si los contenidos de
+las llamadas no son correctos o devolver códigos de error.}
+\end{enumerate}
+
+\subsubsection{Referencias}
+
+\begin{itemize}
+  \item{Intel manual Volume 1 Table 6-1. Exceptions and Interrupts}
+  \item{Manual de Linux `man 2 syscalls'}
+  \item{\href{https://github.com/torvalds/linux/blame/v2.6.12/include/asm-i386/unistd.h}{Linux v2.6.12: unistd.h}}
+  \item{\href{https://gcc.gnu.org/onlinedocs/gcc/Simple-Constraints.html}{Manual de GCC: Simple Constraints}}
+  \item{\href{https://gcc.gnu.org/onlinedocs/gcc/Machine-Constraints.html}{Manual de GCC: Machine Constraints}}
+\end{itemize}
+
+\subsection{Sistema virtual de archivos (VFS)}
+
+\subsubsection{Descripción}
+
+El sistema virtual de archivos provee una abstracción de la implementación
+específica de cada archivo real. Esto permite al kernel manipular todos los
+archivos utilizando la misma interfaz sin preocuparse por detalles internos. Por
+ejemplo, un archivo en memoria es utilizado con las mismas funciones del VFS que
+un archivo en disco o un dispositivo como el teclado.
+
+\subsubsection{Decisiones de diseño}
+
+El VFS es conformado por una interfaz de funciones de manipulación de archivos,
+una tabla de ``\emph{dispositivos montados}'' (mountpoints) y una tabla de
+archivos abiertos.
+
+Los mountpoints son estructuras de datos que conectan el archivo a la
+implementación específica de su dispositivo. Esto se logra con punteros a las
+funciones específicas de los controladores de cada dispositivo. Y las funciones
+de la interfaz del VFS solo distribuyen los contenidos de los pedidos.
+
+Los archivos son identificados con una estructura llamada ``file descriptor'',
+aunque también se utiliza ese nombre para referirse a la posición en la tabla
+de archivos abiertos.
+
+Es importante destacar que un archivo puede tener diferentes file descriptors
+para la tarea y para el VFS. O sea, el módulo de tareas le asigna un file
+descriptor específico de la tarea a un file descriptor devuelto por el VFS.
+
+Por ejemplo, el file descriptor 0 de una tarea puede ser el file descriptor 5
+del VFS. Ver figura \ref{fig:vfs_diagram}.
+
+\begin{figure*}
+	\caption{Diagrama de VFS}
+	\label{fig:vfs_diagram}
+  	\resizebox{\linewidth}{!}{
+      \includesvg[pretex=\Large]{../../img/vfs_diagram.svg}
+	}
+\end{figure*}
+
+\subsubsection{Implementación}
+
+El VFS al iniciar (Ver listing \ref{src/vfs.c:vfs_init}) carga el mountpoint
+principal en el path `/'. Luego monta el teclado y la pantalla en las
+direcciones `/dev/keyboard' y `/dev/terminal'. Además se monta en `/initramdisk'
+el módulo de arranque con los archivos de la carpeta `initramfs'.
+
+Al montar se mapean (Ver listing \ref{src/vfs.c:vfs_mount}) las funciones que
+deben ser utilizadas para todos los archivos dentro de ese mountpoint.
+
+Para buscar archivos se utilizan ``Paths''. Una seguidilla de nombres separados
+por el caracter especial `/'. Solo se aceptan paths completos, o sea, que
+comienzen con el separador. Por ejemplo, `/path/completo'.
+
+Primero se busca el mountpoint (Ver listing 
+\ref{src/vfs.c:get_mountpoint}) al que pertenece el archivo y luego se
+pasa el resto del path a la implementación específica del sistema de archivos.
+
+Las operaciones implementadas son:
+
+\begin{itemize}
+  \item{open}
+  \item{read}
+  \item{write}
+  \item{close}
+  \item{lseek}
+  \item{stat}
+  \item{fstat}
+\end{itemize}
+
+\paragraph{struct `mountpoint_t'}
+
+La representación interna de un mountpoint en el VFS.
+
+\begin{lstlisting}[
+  language=C,
+  caption=src/vfs.h:mountpoint_t,
+  breaklines]
+typedef struct {
+  char fs_type[VFS_TYPE_LENGTH];
+  char device[VFS_PATH_LENGTH]; // Never used... Maybe some day :)
+  char mountpoint[VFS_PATH_LENGTH];
+  fs_operations_t *operations;
+} mountpoint_t;
+\end{lstlisting}
+
+\paragraph{struct `fs_operations_t'}
+
+Las posibles operaciones de archivos. Esta estructura son todos los punteros
+a las implementaciones específicas.
+
+\begin{lstlisting}[
+  language=C,
+  caption=src/vfs.h:fs_operations_t,
+  breaklines]
+typedef struct {
+  int (*open)(const char *path, int flags, ...);
+  int (*close)(int file_descriptor);
+  size_t (*read)(int file_descriptor, void *read_buffer, size_t nbytes);
+  size_t (*write)(int file_descriptor, const void *write_buffer, size_t nbytes);
+  size_t (*lseek)(int file_descriptor, int offset, int whence);
+  void (*stat)(const char *path, stat_t *statbuf);
+  void (*fstat)(int file_descriptor, stat_t *statbuf);
+} fs_operations_t;
+\end{lstlisting}
+
+\paragraph{struct `file_descriptor_t'}
+
+La representación interna de un descriptor de archivo. Posee la información
+necesaria para interactuar con el archivo, como el puntero a su mountpoint y
+su identificador interno del controlador específico.
+
+\begin{lstlisting}[
+  language=C,
+  caption=src/vfs.h:file_descriptor_t,
+  label=src/vfs.h:file_descriptor_t,
+  breaklines]
+typedef struct file_descriptor_t {
+  vfs_fd_status status;           // FREE or USED?
+  int fs_file_id;                 // id in the specific impl of the FS.
+  uint32_t flags;                 // Mode flags.
+  mountpoint_t *mountpoint;       // The mountpoint.
+  char filename[VFS_PATH_LENGTH]; // The complete PATH.
+  size_t buf_read_pos;            // Position of the read pointer in the file.
+  size_t buf_write_pos; // Position of the write pointer in the file.
+  size_t file_size;     // File size.
+} file_descriptor_t;
+\end{lstlisting}
+
+\paragraph{Función `vfs_init'}
+
+La función llamada durante la inicialización del kernel (Ver listing
+\ref{src/kernel.c:cmain}).
+
+\begin{lstlisting}[
+  language=C,
+  caption=src/vfs.c:vfs_init,
+  label=src/vfs.c:vfs_init,
+  breaklines]
+void vfs_init() {
+  mountpoints = mmu_kmalloc(MAX_MOUNTPOINTS * sizeof(mountpoint_t));
+  memset(mountpoints, 0, MAX_MOUNTPOINTS * sizeof(mountpoint_t));
+
+  // Initialize devices
+  vfs_mount("ignored", MP_KEYB_PATH, MP_KEYB_FSTYPE);
+  vfs_mount("ignored", MP_TERMINAL_PATH, MP_TERMINAL_FSTYPE);
+  // Initialize the main file system.
+  vfs_mount("ignored", "/", "ramfs");
+  // Initialize the ramdisk.
+  vfs_mount("ignored", MP_INITRAMDISK_PATH, MP_INITRAMDISK_FSTYPE);
+  // Initialize all vfs file_descriptors.
+  memset(vfs_open_files, 0, MAX_OPENED_FILES * sizeof(file_descriptor_t));
+  :
+  :
+}
+\end{lstlisting}
+
+\paragraph{Función `vfs_mount'}
+
+Dado un tipo de sistema de archivos `fs_type' y un path `target', crea un
+mountpoint en la tabla de mountpoints y mapea las funciones de la interfaz a las
+funciones del controlador de ese sistema particular.
+
+Devuelve el índice del nuevo mountpoint en la tabla.
+
+\begin{lstlisting}[
+  language=C,
+  caption=src/vfs.c:vfs_mount,
+  label=src/vfs.c:vfs_mount,
+  breaklines]
+int vfs_mount(char *device, char *target, char *fs_type) {
+:
+:
+  if (strcmp(fs_type, "ramfs") == 0) {
+    mountpoints[i].operations->open = &ramfs_open;
+    mountpoints[i].operations->read = &ramfs_read;
+    mountpoints[i].operations->write = &ramfs_write;
+    mountpoints[i].operations->close = &ramfs_close;
+    mountpoints[i].operations->lseek = &ramfs_lseek;
+    mountpoints[i].operations->stat = &ramfs_stat;
+    mountpoints[i].operations->fstat = &ramfs_fstat;
+  }
+
+  if (strcmp(fs_type, "ustar") == 0) {
+    mountpoints[i].operations->open = &ustar_open;
+    mountpoints[i].operations->read = &ustar_read;
+    mountpoints[i].operations->write = &ustar_write;
+    mountpoints[i].operations->close = &ustar_close;
+    mountpoints[i].operations->lseek = NULL;
+    mountpoints[i].operations->stat = &ustar_stat;
+    mountpoints[i].operations->fstat = &ustar_fstat;
+  }
+
+:
+:
+\end{lstlisting}
+
+\paragraph{Función `get_mountpoint'}
+
+Dado un path, devuelve un puntero al mounpoint "mas profundo" en la rama
+definida por el path.
+
+\begin{lstlisting}[
+  language=C,
+  caption=src/vfs.c:get_mountpoint,
+  label=src/vfs.c:get_mountpoint,
+  breaklines]
+mountpoint_t *get_mountpoint(const char *path) {
+  kassert(path[0] == SEPARATOR, "VFS: No relative paths yet!");
+
+  mountpoint_t *deepest_mountpoint = NULL;
+  size_t longest = 0;
+
+  for (size_t i = 0; i < MAX_MOUNTPOINTS; i++) {
+    mountpoint_t *m = (mountpoints + i);
+    size_t length = strlen(m->mountpoint);
+    char *includes = strstr(path, m->mountpoint);
+
+    if ((includes != NULL) && (length > longest)) {
+      deepest_mountpoint = m;
+      longest = length;
+    }
+  }
+
+  return deepest_mountpoint;
+}
+\end{lstlisting}
+
+\paragraph{Función `vfs_open'}
+
+Dado un `path` y `flags`, busca el mountpoint al que pertenece ese path, y llama
+su función `open` con ese `path` y `flags`. Si el controlador devuelve un
+archivo, lo agrega a la tabla de archivos abiertos (Ver listing
+\ref{src/vfs.h:file_descriptor_t})
+del VFS y devuelve su identificador (file descriptor).
+
+\begin{lstlisting}[
+  language=C,
+  caption=src/vfs.c:vfs_open,
+  label=src/vfs.c:vfs_open,
+  breaklines]
+int vfs_open(const char *path, int flags, ...) {
+  mountpoint_t *mountpoint = get_mountpoint(path);
+  size_t vfs_id = 0;
+
+  kassert(mountpoint != NULL, "VFS: no mountpoint found");
+  kassert(mountpoint->operations != NULL,
+          "VFS: mountpoint with null 'operations' member");
+  kassert(mountpoint->operations->open != NULL,
+          "VFS: mountpoint with NULL function pointer for 'open'");
+
+  char *rel_path = get_specific_fs_path(mountpoint, path);
+
+  int fs_specific_id = mountpoint->operations->open(rel_path, flags);
+  kassert(fs_specific_id != ERROR, "VFS: FS driver returned error");
+
+  // Search for available vfs file descriptor:
+  while (vfs_open_files[vfs_id].status == USED && vfs_id < MAX_OPENED_FILES) {
+    vfs_id++;
+  }
+
+  kassert(vfs_id < MAX_OPENED_FILES, "VFS: Too many opened files.");
+
+  vfs_open_files[vfs_id] = (file_descriptor_t){
+      .status = USED,
+      .flags = flags,
+      .fs_file_id = fs_specific_id,
+      .mountpoint = mountpoint,
+      .buf_read_pos = 0,
+      .buf_write_pos = 0,
+      .file_size = 0,
+  };
+
+  strcpy(vfs_open_files[vfs_id].filename, path);
+
+  return vfs_id;
+}
+\end{lstlisting}
 
 
 \end{document}
