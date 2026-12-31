@@ -107,7 +107,10 @@ boot: $(BOOT_OBJ)
 fOS.elf: boot $(OBJ)
 	$(LD) $(LDFLAGS) $(BOOT_OBJ) $(OBJ) -o $(TARGET_DIR)/$(TARGET)
 
-fOS.bin: utasks fOS.elf initramfs.tar
+target_dir:
+	mkdir -p $(TARGET_DIR)
+
+fOS.bin: target_dir utasks fOS.elf initramfs.tar
 	@printf "$(GREEN)----- CREATING BOOTABLE IMAGE -----$(RESET_FG)\n"
 	@echo 'Preparing GRUB'
 	mkdir -p $(TARGET_DIR)/isodir/boot/grub
