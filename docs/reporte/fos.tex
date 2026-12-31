@@ -1084,8 +1084,8 @@ O sea, 4 KiB. Y en 4 KiB hay 4096 bytes o 32768 bits. Por lo tanto, se proveen
 	 & = \SI{128}{\mebi\byte}    \\
 \end{align*}
 
-\begin{warningbox}[Atención]
-	Notar que según el mapa de memoria (Figura \ref{fig:memory_layout})
+\begin{warningbox}[Notar]
+	Según el mapa de memoria (Figura \ref{fig:memory_layout})
 	las páginas libres de kernel comienzan en la dirección 0x100_000, entonces, el
 	bitmap de kernel puede seleccionar desde 0x100_000 hasta 0x8_100_000. Lo cual
 	es mayor que 0x4_000_000 (Donde comienzan las páginas libres de usuario).
@@ -1093,8 +1093,8 @@ O sea, 4 KiB. Y en 4 KiB hay 4096 bytes o 32768 bits. Por lo tanto, se proveen
 	Por ahora, lo ignoramos \ldots
 \end{warningbox}
 
-\begin{warningbox}[Atención]
-	Notar que el espacio reservado para código del kernel depende del tamaño del
+\begin{warningbox}[Notar]
+	El espacio reservado para código del kernel depende del tamaño del
 	código y existen páginas reservadas que podrían ser pisadas si crece mucho.
 
 	Esto también decidimos ignorarlo \ldots
