@@ -1,5 +1,5 @@
  %! TEX program = pdf_escaped
-\documentclass[]{IEEEtran}
+\documentclass[a4paper]{IEEEtran}
 \title{\Huge{fOS}}
 \author{Francisco J. Alcalde Bessia}
 \date{Diciembre 2026}
@@ -63,23 +63,28 @@ arc=0pt,
 outer arc=0pt
 }
 
-% Source - https://tex.stackexchange.com/a/20892
-% Posted by egreg
-% Retrieved 2026-12-28, License - CC BY-SA 3.0
-
-\makeatletter
-\newcommand{\escapeus}{\begingroup\@makeother\_\@escapeus}
-\newcommand*{\@escapeus}[1]{#1\endgroup}
-\makeatother
-
+% To exclude sections from table of contents
+% \stoptoc
+% \section{excluded}
+% \resumetoc
+\newcommand{\nocontentsline}[3]{}
+\newcommand\stoptoc{%
+   \let\origcontentsline\addcontentsline
+   \let\addcontentsline\nocontentsline
+}
+\newcommand\resumetoc{%
+   \let\addcontentsline\origcontentsline
+}
 
 \begin{document}
 \maketitle
 
 \renewcommand{\abstractname}{Abstracto}
 \begin{abstract}
-	fOS es un kernel monolítico multitarea de un solo procesador, de 32 bits, para la
-	arquitectura i386. Utiliza segmentación plana y paginación de 4 KiB.
+	fOS es un kernel monolítico multitarea de un solo procesador, de 32 bits, para
+  la arquitectura i386. Utiliza segmentación plana y paginación de 4 KiB. Se
+  provee una shell mínima con la capacidad de ejecutar tareas a partir de
+  archivos ejecutables en formato ELF.
 \end{abstract}
 
 \tableofcontents
@@ -87,7 +92,7 @@ outer arc=0pt
 \lstlistoflistings
 
 
-\section{Introducción general}
+\section{Introducción}
 
 \subsection{Descripción}
 fOS es un kernel monolítico multitarea de un solo procesador de 32 bits para la
@@ -135,7 +140,7 @@ desarrollo se estiró. Lo que primero pareció un kernel con dos o tres mejoras 
 convirtió en un proyecto de seis meses en el cual cada feature que implementaba
 me inspiraba a pensar en el siguiente.
 
-\subsection{Features}
+\subsection{Características}
 
 El kernel posee las siguientes características notables:
 
@@ -162,7 +167,19 @@ El kernel posee las siguientes características notables:
 	\item{Una línea de comando llamada ASHELL.}
 \end{itemize}
 
+Un diagrama de alto nivel
+se puede ver en la figura \ref{fig:highlevel_diagram}.
+
+\begin{figure}[htb]
+	\caption{Diagrama de alto nivel}
+	\label{fig:highlevel_diagram}
+	\includesvg[width=\linewidth]{../../img/highlevel_diagram.svg}
+\end{figure}
+
+\begin{warningbox}[Notar]
 \emph{Todas las funciones del kernel están en desarrollo y sujetas a cambio.}
+\end{warningbox}
+
 
 \subsection{Otras mejoras o cambios}
 
@@ -176,6 +193,7 @@ El kernel posee las siguientes características notables:
 \end{itemize}
 
 \subsection{Organización de archivos del proyecto}
+\stoptoc
 
 \begin{graybox}
 	\dirtree{%
@@ -269,20 +287,9 @@ cátedra.
 	haber sido referencias para ayudarme durante el desarrollo.}
 
 \subsubsection{src/utasks}
+\resumetoc
 
 Tareas de usuario y su ``librería estándar de C'' en \verb|src/utasks/lib|.
-
-\section{Introducción teórica}
-
-En esta sección se describe el estado del arte, funcionamiento y detalles de
-implementación de los módulos que componen el kernel. Un diagrama de alto nivel
-se puede ver en la figura \ref{fig:highlevel_diagram}.
-
-\begin{figure}[htb]
-	\caption{Diagrama de alto nivel}
-	\label{fig:highlevel_diagram}
-	\includesvg[width=\linewidth]{../../img/highlevel_diagram.svg}
-\end{figure}
 
 \subsection{Bootloader y booteo}
 
@@ -290,7 +297,7 @@ se puede ver en la figura \ref{fig:highlevel_diagram}.
 
 El kernel cumple la especificación \href{https://www.gnu.org/software/grub/manual/multiboot2/multiboot.html}{Multiboot2}
 lo cual permite a bootloaders como GRUB bootear fOS. GRUB se encarga de cargar
-en memoria el código del kernel y de preparar el procesador. Luego el código de
+en memoria el código del kernel, de preparar el procesador y luego el código de
 booteo de fOS carga sus propias estructuras de GDT y de paginación.
 
 \subsubsection{Decisiones de diseño}
@@ -342,8 +349,415 @@ modos, el trabajo práctico lo aprobé. Eso demuestra que lo supe hacer en el
 momento de la calificación y ahora lo que deseo es extender mi kernel para
 aprender más allá del alcance de la materia.
 
+\subsubsection{Posibles mejoras}
 
-\subsubsection{Implementación}
+\begin{itemize}
+	\item{Mejoras de inicialización de módulos de booteo. La implementación actual
+    es place-holder.}
+
+	\item{Utilizar el
+	  \href{https://www.gnu.org/software/grub/manual/multiboot2/multiboot.html#Memory-map}{mapa de memoria}
+	  entregado por GRUB para cada parte del kernel. Así evitando que si una
+    sección crece mucho, termine pisando código o datos de otro sistema del
+    kernel.}
+\end{itemize}
+
+\subsubsection{Referencias}
+
+\begin{itemize}
+	\item{\href{https://www.gnu.org/software/grub/manual/multiboot2/multiboot.html}{GNU.org: Multiboot2 Specification version 2.0}}
+	\item{\href{https://www.gnu.org/software/grub/manual/multiboot2/multiboot.html#multiboot2_002eh}{GNU.org: multiboot2.h}}
+	\item{\href{https://www.gnu.org/software/grub/manual/multiboot2/multiboot.html#boot_002eS}{GNU.org: boot.S}}
+	\item{\href{https://www.gnu.org/software/grub/manual/multiboot2/multiboot.html#kernel_002ec}{GNU.org: kernel.c}}
+\end{itemize}
+
+\subsection{Unidad de tareas (TASKS) y Scheduler}
+
+\subsubsection{Descripción}
+
+La unidad de tareas toma la función de creación y destrucción de tareas, de
+manejar el bucle de ejecución de tareas, de enviar el input de usuario a la
+tarea seleccionada, de dibujar en pantalla el output de la tarea seleccionada y
+de mantener la tabla de \textbf{task blocks} que contiene datos de cada tarea.
+
+En el caso de fOS el scheduler puede ser considerado parte del módulo de
+tareas por su dependencia directa con las estructuras de datos y su pequeño
+alcance.
+
+\subsubsection{Decisiones de diseño}
+
+Originalmente el kernel de AyOC2 corría y mostraba cuatro tareas en simultáneo,
+dividiendo la pantalla en una grilla. Todas las tareas recibían entrada de
+usuario en simultáneo.
+
+Pero lo que yo envisionaba es:
+
+\begin{itemize}
+	\item{Seleccionar qué tarea se muestra por pantalla.}
+	\item{Sólo la tarea seleccionada recibe entrada de usuario.}
+	\item{Las tareas deben poder finalizar y liberar los recursos utilizados.}
+	\item{Cada tarea debe tener un archivo de entrada y salida. O sea, standard input
+	  y standard output.}
+	\item{Utilizar la primera y última línea de la pantalla para mostrar datos internos
+	  del kernel.}
+\end{itemize}
+
+Además del comportamiento, el diseño está inspirado por Linux e informado por mi
+entendimiento de ese sistema operativo. A cada paso consultaba los manuales (Por
+ejemplo: `man 2 open'), foros y artículos en internet, el chat de Telegram de
+Linux de la facultad y eventualmente el código fuente de Linux.
+
+Juntando todas estas ideas, se crea una estructura que representa una tarea en
+el kernel (`task\_block') y se crea una tabla que contiene todas las tareas
+creadas.
+
+La estructura debe poseer la información necesaria para saber si la tarea debe
+ser ejecutada, saber qué recursos está utilizando y poseer campos indispensables
+por implementación como el CR3.
+
+Luego el scheduler consultará la tabla de tareas por sus estados, de esta forma
+sabiendo cuáles ejecutar.
+
+\subsubsection{Creación de una tarea de usuario}
+
+Para lanzar una tarea de usuario se utiliza la función `create\_user\_task' (Ver
+listing \ref{src/tasks.c:create_user_task}) con la dirección virtual del
+comienzo del código como parámetro. La función realiza los siguientes pasos:
+
+\begin{enumerate}
+	\item{Se buscan entradas de GDT y task block libres.}
+	\item{Se inicializa una page directory donde se mapea el kernel.}
+	\item{Se inicializa el bitmap de direcciones virtuales de memoria.}
+	\item{Se inicializa el stack de usuario.}
+	\item{Se crea una entrada de TSS con el CR3 y la dirección virtual de comienzo del
+	      código.}
+	\item{Se completa el task block con la información de la nueva tarea.}
+	\item{Se inicializan los archivos por defecto, standard input y standard output.}
+\end{enumerate}
+
+Y se retorna el identificador de la tarea.
+
+Luego de crear la tarea se espera que se mapeen en memoria todas las secciones
+necesarias para ejecutarla, la unidad de manejo de memoria provee las funciones
+para eso, y finalmente se habilite la tarea con `sched\_enable\_task'.
+
+\subsubsection{Bucle de ejecución}
+
+\begin{figure*}
+	\caption{Ciclo de tareas y scheduler}
+	\label{fig:tasks_loop}
+	\centering
+	\resizebox{\linewidth}{!}{
+		\includesvg[pretex=\huge]{../../img/tasks_loop.svg}
+	}
+\end{figure*}
+
+El Scheduler ordena las tareas de manera Round-Robin sin prioridades. Cada vez
+que ocurre una interrupción de reloj se busca la siguiente tarea disponible en
+la tabla de task blocks (O sea, su estado es `TASK\_RUNNABLE') y se ejecuta el
+`jmp far' a su selector.
+
+Por la naturaleza cíclica de la ejecución, la próxima tarea necesariamente
+tiene el instruction pointer (eip) del procesador en la siguiente instrucción
+de la función de interrupción de reloj (Ver listing \ref{src/isr.asm:_isr32}).
+\footnote{Excepto cuando
+	la tarea fue recientemente creada y es la primera vez que se la ejecuta. En ese
+	caso, el eip será la dirección virtual de comienzo del código.}
+
+Antes de volver al código de la tarea con `iret', se ejecuta `tasks\_update'.
+Esta función se encarga de enviar el input de usuario al standard input de la
+tarea y de actualizar la pantalla con el standard output.
+
+Y finalmente, se ejecuta el código de la tarea hasta la próxima interrupción
+de reloj. (Ver figura \ref{fig:tasks_loop}.)
+
+\subsubsection{Destrucción de tareas}
+
+Cuando se desea destruir una tarea de usuario se ejecutan los siguientes pasos:
+
+\begin{enumerate}
+	\item{Se liberan todas las páginas de usuario utilizadas. Para eso se utiliza el
+	      bitmap de direcciones virtuales de página y se liberan una a una.}
+	\item{(TODO) Se liberan todas las páginas utilizadas por el kernel para esta
+	      tarea, como para standard input y standard output.}
+	\item{Se libera la página de kernel utilizada para el bitmap de direcciones
+	      virtuales de páginas.}
+	\item{Se limpia el bit `Present' de la GDT.}
+	\item{Se marca el task block como `TASK_SLOT_FREE'.}
+\end{enumerate}
+
+(Ver listing \ref{src/tasks.c:end_utask}).
+
+\subsubsection{Seleccionar una tarea}
+
+Para poder seleccionar una tarea, se define una variable `selected_task' y se
+ejecuta la función `tasks_input_process' (Ver listing 
+\ref{src/tasks.c:tasks_input_process}) en cada interrupción de teclado. Si la
+tecla apretada es `<Tab>' se incrementa `selected_task' en uno y se corre el
+puntero de lectura del standard output al comienzo para que durante la próxima
+ejecución de `tasks_screen_update' se utilice la pantalla completa.
+
+Finalmente, se actualiza el buffer interno de eventos del controlador de
+teclado.
+
+\paragraph{Tareas de kernel}
+
+Para las tareas de kernel, todos los procesos son similares, pero se utilizan
+menos recursos. Por ejemplo, no se utiliza un bitmap para direcciones
+virtuales.
+
+\subsubsection{Posibles mejoras}
+
+\begin{enumerate}
+	\item{Capacidad de bloquear ejecución de tareas con un nuevo estado `TASK_BLOCKED'
+	      para situaciones donde debemos esperar que los recursos estén disponibles.}
+	\item{Estructura de árbol de tareas. Una tarea podría disparar muchas subtareas de
+	      las cuales espera valores de retorno. Hoy en día no existe comunicación entre
+	      ellas.}
+	\item{Al cambiar de tarea seleccionada se lee mucho contenido del standard output
+	      y probablemente impacte el rendimiento. Se puede implementar una función que
+	      calcule el offset justo para utilizar toda la pantalla, y nada más.}
+\end{enumerate}
+
+\subsubsection{Referencias}
+
+\begin{enumerate}
+	\item{\href{https://en.wikipedia.org/wiki/Process_control_block}{Wikipedia:Process Control Block}}
+	\item{\href{https://linux-kernel-labs.github.io/refs/heads/master/lectures/processes.html}{linux-kernel-labs}}
+	\item{\href{https://dev.to/vadher_nikunj_47e8c86d866/taskstruct-in-the-linux-kernel-every-field-explained-5269}{Dev.to}}
+\end{enumerate}
+
+\subsection{Unidad de manejo de memoria (MMU)}
+
+\subsubsection{Descripción}
+
+La unidad de manejo de memoria se encarga de mantener las estructuras de
+paginación y de controlar qué recursos de memoria están disponibles. Provee las
+funciones necesarias para mapear en los directorios de páginas de cada tarea.
+
+\subsubsection{Decisiones de diseño}
+
+\begin{figure*}
+	\caption{Mapa de memoria}
+	\label{fig:memory_layout}
+	\centering
+	\includesvg[width=\linewidth]{../../img/memory_layout.svg}
+\end{figure*}
+
+fOS hereda el diseño del mapa de memoria del kernel de AyOC2. Divide la memoria
+en dos, la parte baja para el kernel y la parte alta para el usuario. En cada
+una de esas secciones existe una región de páginas libres para utilizar a
+demanda. (Ver figura \ref{fig:memory_layout}).
+
+Pero el kernel de AyOC2 mantenía un puntero a la dirección de ``la última página
+libre'', el cual incrementaba en cada pedido. Esto claramente falla cuando
+desbordamos la variable y retornamos al comienzo. Incluso si tuviéramos el
+cuidado de no escribir sobre las páginas de código, ya no recordaríamos qué
+páginas están ocupadas. Por lo tanto, se decide descartar este método.
+
+Se elige, en cambio, realizar el seguimiento de páginas libres a partir de
+bitmaps. Cada bit seteado representa una página ocupada y cada bit limpio
+representa una página libre.
+
+Existen dos bitmaps, uno para las páginas libres de kernel y uno para las
+páginas libres de usuario. Además existe un bitmap por tarea que cumple la
+misma función pero por direcciones virtuales de páginas.
+
+Y cada bitmap ocupa una página entera.
+
+Por lo tanto, en todo momento existen \(|Tareas| + 2\) páginas ocupadas por
+bitmaps en el kernel. Sin incluir las tareas de kernel.
+
+La MMU provee interfaces de pedido de memoria `mmu_pfalloc' (Ver listing 
+\ref{src/mmu.c:mmu_pfalloc}) y de liberación de memoria `mmu_pffree`
+(Ver listing \ref{src/mmu.c:mmu_pffree}).
+
+Para mapear páginas se espera como parámetro el identificador de la tarea y
+la cantidad de páginas a mapear. La MMU garantiza que las páginas mapeadas son
+contiguas en espacio virtual, pero no necesariamente en espacio físico. Y
+devuelve un puntero al comienzo de la primera página.
+
+Para liberar páginas se espera como parámetro el identificador único de la tarea
+y la dirección virtual de la página. En este caso no devuelve nada.
+
+Notar que en el caso de liberar, la MMU espera que si la tarea mapeó múltiples
+páginas contiguas, las libere una por una\footnote{Esto no se encuentra
+	implementado actualmente. Pero debería estar en la mini-libc que se le provee
+	a las tareas.}.
+
+
+\subsubsection{Posibles mejoras}
+
+\begin{enumerate}
+	\item{Muchas partes del kernel aún utilizan regiones de memoria mapeadas
+	      estáticamente porque así era diseñado el kernel de AyOC2. Aquí se podría
+	      utilizar el mapa de memoria que entrega el bootloader.}
+	\item{Evitar refrescar el TLB entero cada vez que se mapea o desmapea una página.}
+	\item{Implementar el allocator de K\&R que se implementó para la mini-libc de tareas
+	      de usuario, pero para uso interno del kernel. Permitiendo un uso más eficiente
+	      de la memoria.}
+	\item{Utilizar spinlocks, semáforos y otras estructuras defensivas para los
+	      accesos a las estructuras, como los bitmaps.}
+	\item{No dividir más entre páginas de kernel y de usuario. La MMU podría seguirlas
+	      mezcladas.}
+	\item{La función del bitmap de espacio virtual puede ser cumplida por el page
+	      directory y las page tables. Liberando al menos una página por tarea.}
+	\item{Pobre encapsulamiento. Las funciones `mmu_pfalloc' y `mmu_pffree' no deberían
+	      tener que buscar el CR3 y el bitmap de tarea en el módulo de tareas. Sino, que
+	      deberían recibirlo por parámetro.}
+\end{enumerate}
+
+\subsubsection{Referencias}
+
+\begin{enumerate}
+	\item{\href{https://wiki.osdev.org/Memory_Map_(x86)}{OSDev.org: Memory map}}
+	\item{\href{https://wiki.osdev.org/Page_Frame_Allocation#Bitmap}{OSDev.org: Page frame allocation > Bitmap}}
+\end{enumerate}
+
+\subsection{Syscalls}
+
+\subsubsection{Descripción}
+
+La capa de syscalls provee a las tareas de usuario los servicios del kernel, 
+requerir o liberar recursos de memoria, leer o escribir archivos y disparar
+tareas nuevas o finalizar su propia ejecución.
+
+Causan un cambio de privilegio al ring 0 en el procesador, mientras que las
+tareas se ejecutan en el ring 3, completamente aisladas en su espacio de
+memoria.
+
+\subsubsection{Decisiones de diseño}
+\label{subsubsec:decisiones_de_diseño}
+
+En el kernel de AyOC2 cada syscall era asignada a un número de entrada de la
+tabla de descriptores de interrupción (IDT) del procesador. Pero un simple
+vistazo curioso a la lista de syscalls de un sistema operativo de uso general
+como Linux (`man 2 syscalls`) dispara la siguiente pregunta: \emph{¿Cómo es posible?
+	Si el procesador solo tiene 256 interrupciones posibles... ¡Y además solo 224 de
+	ellas están disponibles para uso externo!}
+
+Otro vistazo curioso soluciona este dilema, pero esta vez es al código fuente de
+Linux. Hace veintidós años Linus Torvalds subió 6 millones de líneas de código a
+github, entre las cuales en el archivo
+\href{https://github.com/torvalds/linux/blame/v2.6.12/include/asm-i386/unistd.h}{`unistd.h'}
+se encuentra la respuesta.
+
+Así que se eligió pararse sobre los hombros de los gigantes y copiar la técnica.
+Sin olvidar estudiarla para poder entenderla y utilizarla correctamente.
+
+La solución es utilizar un solo vector de interrupción. En este caso el 0x80
+(128). Además se define una tabla que asigna un número a cada syscall posible
+en nuestro sistema. Por ejemplo:
+
+\colorbox[RGB]{240,240,240}{
+	\begin{tabular}{ c l }
+		\hline
+		Número & Syscall \\
+		\hline
+		0      & reboot  \\
+		1      & mmap    \\
+		2      & munmap  \\
+	\end{tabular}
+}
+
+Y definir un orden de asignación de los parámetros de la syscall a los registros
+disponibles en el procesador. El orden es:
+
+\begin{enumerate}
+	\item{`eax' es el número de syscall.}
+	\item{`ebx' es el primer parámetro.}
+	\item{`ecx' es el segundo parámetro.}
+	\item{`edx' es el tercer parámetro.}
+	\item{`esi' es el cuarto parámetro.}
+	\item{`edi' es el quinto parámetro.}
+  \item{`ebp' es el sexto parámetro.
+    \footnote{Sí, el base pointer. Hay un trucaso escondido acá.}}
+
+\end{enumerate}
+
+Siguiendo este protocolo, las tareas pueden realizar system calls de hasta
+seis parámetros (Aún no conozco un caso que requiera más) y el kernel los
+interpreta de acuerdo al contexto de syscall indicado por el registro `eax'.
+
+\subsubsection{Posibles mejoras}
+
+\begin{enumerate}
+  \item{Validación de los parámetros recibidos. Matar la tarea si los contenidos de
+las llamadas no son correctos o devolver códigos de error.}
+\end{enumerate}
+
+\subsubsection{Referencias}
+
+\begin{itemize}
+  \item{Intel manual Volume 1 Table 6-1. Exceptions and Interrupts}
+  \item{Manual de Linux `man 2 syscalls'}
+  \item{\href{https://github.com/torvalds/linux/blame/v2.6.12/include/asm-i386/unistd.h}{Linux v2.6.12: include/asm-i386/unistd.h}}
+  \item{\href{https://gcc.gnu.org/onlinedocs/gcc/Simple-Constraints.html}{Manual de GCC: Simple Constraints}}
+  \item{\href{https://gcc.gnu.org/onlinedocs/gcc/Machine-Constraints.html}{Manual de GCC: Machine Constraints}}
+\end{itemize}
+
+\subsection{Sistema virtual de archivos (VFS)}
+
+\begin{figure*}
+	\caption{Diagrama de VFS}
+	\label{fig:vfs_diagram}
+  	\resizebox{\linewidth}{!}{
+      \includesvg[pretex=\Large]{../../img/vfs_diagram.svg}
+	}
+\end{figure*}
+
+\subsubsection{Descripción}
+
+El sistema virtual de archivos provee una abstracción de la implementación
+específica de cada archivo real. Esto permite al kernel manipular todos los
+archivos utilizando la misma interfaz sin preocuparse por detalles internos. Por
+ejemplo, un archivo en memoria es utilizado con las mismas funciones del VFS que
+un archivo en disco o un dispositivo como el teclado.
+
+\subsubsection{Decisiones de diseño}
+
+El VFS es conformado por una interfaz de funciones de manipulación de archivos,
+una tabla de ``\emph{dispositivos montados}'' (mountpoints) y una tabla de
+archivos abiertos.
+
+Los mountpoints son estructuras de datos que conectan el archivo a la
+implementación específica de su dispositivo. Esto se logra con punteros a las
+funciones específicas de los controladores de cada dispositivo. Y las funciones
+de la interfaz del VFS solo distribuyen los contenidos de los pedidos.
+
+Los archivos son identificados con una estructura llamada ``file descriptor'',
+aunque también se utiliza ese nombre para referirse a la posición en la tabla
+de archivos abiertos.
+
+Es importante destacar que un archivo puede tener diferentes file descriptors
+para la tarea y para el VFS. O sea, el módulo de tareas le asigna un file
+descriptor específico de la tarea a un file descriptor devuelto por el VFS.
+
+Por ejemplo, el file descriptor 0 de una tarea puede ser el file descriptor 5
+del VFS. (Ver figura \ref{fig:vfs_diagram}).
+
+\subsubsection{Posibles mejoras}
+
+\begin{itemize}
+  \item{Las funciónes de la interfaz estan incompletas en múltiples casos.}
+  \item{Una implementación estilo `inodes` como en Linux. Que permita la
+    creación de directorios y navegación con comandos como `cd' y `ls'.}
+  \item{Unit testing para validación del código.}
+  \item{Considerar implementar pipes como archivos, para tener comunicación entre
+    tareas.}
+\end{itemize}
+
+\subsubsection{Referencias}
+
+\begin{itemize}
+  \item{\href{https://github.com/dreamportdev/Osdev-Notes/tree/master/08_VirtualFileSystem}{Github: Osdev-Notes > Virtual File System}}
+  \item{`man 2 open', `man 2 read', `man 2 write', `man 2 close', `man 2 stat',
+`man 2 fstat'}
+\end{itemize}
+
+\section{Materiales y métodos}
+
+\subsection{Bootloader y booteo}
 
 La especificación dice que
 
@@ -568,76 +982,9 @@ void cmain() {
 	}
 \end{figure}
 
-\subsubsection{Posibles mejoras}
-
-\begin{itemize}
-	\item{Mejoras de inicialización de módulos de booteo. La implementación actual es
-	      place-holder.}
-
-	\item{Utilizar el
-	      \href{https://www.gnu.org/software/grub/manual/multiboot2/multiboot.html#Memory-map}{mapa de memoria}
-	      entregado por GRUB para cada parte del kernel.}
-\end{itemize}
-
-\subsubsection{Referencias}
-
-\begin{itemize}
-	\item{\href{https://www.gnu.org/software/grub/manual/multiboot2/multiboot.html}{Multiboot2 manual}}
-	\item{\href{https://www.gnu.org/software/grub/manual/multiboot2/multiboot.html#multiboot2_002eh}{multiboot2.h}}
-	\item{\href{https://www.gnu.org/software/grub/manual/multiboot2/multiboot.html#boot_002eS}{boot.S}}
-	\item{\href{https://www.gnu.org/software/grub/manual/multiboot2/multiboot.html#kernel_002ec}{kernel.c}}
-\end{itemize}
-
 \subsection{Unidad de tareas (TASKS) y Scheduler}
 
-\subsubsection{Descripción}
-
-La unidad de tareas toma la función de creación y destrucción de tareas, de
-manejar el bucle de ejecución de tareas, de enviar el input de usuario a la
-tarea seleccionada, de dibujar en pantalla el output de la tarea seleccionada y
-de mantener la tabla de \textbf{task blocks} que contienen datos de cada tarea.
-
-En el caso de fOS el scheduler puede ser considerado parte del módulo de
-tareas por su dependencia directa con las estructuras de datos y su pequeño
-alcance.
-
-\subsubsection{Decisiones de diseño}
-
-Originalmente el kernel de AyOC2 corría y mostraba cuatro tareas en simultáneo,
-dividiendo la pantalla en una grilla. Todas las tareas recibían entrada de
-usuario en simultáneo.
-
-Pero lo que yo envisionaba es:
-
-\begin{itemize}
-	\item{Seleccionar qué tarea se muestra por pantalla.}
-	\item{Sólo la tarea seleccionada recibe entrada de usuario.}
-	\item{Las tareas deben poder finalizar y liberar los recursos utilizados.}
-	\item{Cada tarea debe tener un archivo de entrada y salida. O sea, standard input
-	      y standard output.}
-	\item{Utilizar la primera y última línea de la pantalla para mostrar datos internos
-	      del kernel.}
-\end{itemize}
-
-Además del comportamiento, el diseño está inspirado por Linux e informado por mi
-entendimiento de ese sistema operativo. A cada paso consultaba los manuales (Por
-ejemplo: `man 2 open'), foros y artículos en internet, el chat de Telegram de
-Linux de la facultad y eventualmente el código fuente de Linux.
-
-Juntando todas estas ideas, se crea una estructura que representa una tarea en
-el kernel (`task\_block') y se crea una tabla que contiene todas las tareas
-creadas.
-
-La estructura debe poseer la información necesaria para saber si la tarea debe
-ser ejecutada, saber qué recursos está utilizando y poseer campos indispensables
-por implementación como el CR3.
-
-Luego el scheduler consultará la tabla de tareas por sus estados, de esta forma
-sabiendo cuáles ejecutar.
-
-\subsubsection{Implementación}
-
-\paragraph{struct `task\_block\_t'}
+\subsubsection{struct `task\_block\_t'}
 
 Los contenidos del task\_block son los siguientes
 
@@ -671,34 +1018,12 @@ typedef struct task_block_t {
 } task_block_t;
 \end{lstlisting}
 
-\paragraph{Creación de una tarea de usuario}
-
-Para lanzar una tarea de usuario se utiliza la función `create\_user\_task' con
-la dirección virtual del comienzo del código como parámetro. La función
-realiza los siguientes pasos:
-
-\begin{enumerate}
-	\item{Se buscan entradas de GDT y task block libres.}
-	\item{Se inicializa una page directory donde se mapea el kernel.}
-	\item{Se inicializa el bitmap de direcciones virtuales de memoria.}
-	\item{Se inicializa el stack de usuario.}
-	\item{Se crea una entrada de TSS con el CR3 y la dirección virtual de comienzo del
-	      código.}
-	\item{Se completa el task block con la información de la nueva tarea.}
-	\item{Se inicializan los archivos por defecto, standard input y standard output.}
-\end{enumerate}
-
-Y se retorna el identificador de la tarea.
-
-Luego de crear la tarea se espera que se mapeen en memoria todas las secciones
-necesarias para ejecutarla y finalmente se habilite la tarea con
-`sched\_enable\_task'.
-
-\paragraph{Función `create\_user\_task'}
+\subsubsection{Función `create\_user\_task'}
 
 \begin{lstlisting}[
   language=C,
   caption=src/tasks.c:create_user_task,
+  label=src/tasks.c:create_user_task,
   breaklines]
 size_t create_user_task(vaddr_t entry) {
   size_t gdt_id = tasks_get_free_gdt_id();
@@ -731,27 +1056,7 @@ size_t create_user_task(vaddr_t entry) {
 }
 \end{lstlisting}
 
-\paragraph{Bucle de ejecución}
-
-El Scheduler ordena las tareas de manera Round-Robin sin prioridades. Cada vez
-que ocurre una interrupción de reloj se busca la siguiente tarea disponible en
-la tabla de task blocks (O sea, su estado es `TASK\_RUNNABLE') y se ejecuta el
-`jmp far' a su selector.
-
-Por la naturaleza cíclica de la ejecución, la próxima tarea necesariamente
-tiene el instruction pointer (eip) del procesador en la siguiente instrucción
-de la función de interrupción de reloj (`\_isr32'). \footnote{Excepto cuando
-	la tarea fue recientemente creada y es la primera vez que se la ejecuta. En ese
-	caso, el eip será la dirección virtual de comienzo del código.}
-
-Antes de volver al código de la tarea con `iret', se ejecuta `tasks\_update'.
-Esta función se encarga de enviar el input de usuario al standard input de la
-tarea y de actualizar la pantalla con el standard output.
-
-Y finalmente, se ejecuta el código de la tarea hasta la próxima interrupción
-de reloj. Ver figura \ref{fig:tasks_loop}.
-
-\paragraph{Función `\_isr32'}
+\subsubsection{Función `\_isr32'}
 
 Atiende la interrupción de reloj y salta a la próxima tarea en el ciclo de
 ejecución de tareas. Si no hay ninguna disponible, continua con la tarea
@@ -761,6 +1066,7 @@ Ver sección: \ref{par:función_tasks_update}.
 \begin{lstlisting}[
   language={[x86masm]Assembler},
   caption=src/isr.asm:_isr32,
+  label=src/isr.asm:_isr32,
   inputencoding=utf8,
   breaklines]
 ;; Rutina de atención del RELOJ
@@ -792,7 +1098,7 @@ _isr32:
     iret
 \end{lstlisting}
 
-\paragraph{Función `tasks\_update'}
+\subsubsection{Función `tasks\_update'}
 \label{par:función_tasks_update}
 
 Actualiza el input de usuario y la pantalla.
@@ -807,7 +1113,7 @@ void tasks_update(void) {
 }
 \end{lstlisting}
 
-\paragraph{Función `tasks\_gather\_input'}
+\subsubsection{Función `tasks\_gather\_input'}
 
 Lee un caracter del buffer del controlador de teclado y lo escribe en el
 standard input de la tarea seleccionada.
@@ -833,7 +1139,7 @@ void tasks_gather_input(void) {
 }
 \end{lstlisting}
 
-\paragraph{Función `tasks\_screen\_update'}
+\subsubsection{Función `tasks\_screen\_update'}
 
 Lee hasta 32 bytes del archivo standard output de la tarea seleccionada y
 actualiza la pantalla.
@@ -841,6 +1147,7 @@ actualiza la pantalla.
 \begin{lstlisting}[
   language=C,
   caption=src/tasks.c:tasks_screen_update,
+  label=src/tasks.c:tasks_screen_update,
   breaklines]
 void tasks_screen_update(void) {
   // Read standard output from the selected task
@@ -860,31 +1167,7 @@ void tasks_screen_update(void) {
 }
 \end{lstlisting}
 
-\begin{figure*}
-	\caption{Ciclo de tareas y scheduler}
-	\label{fig:tasks_loop}
-	\centering
-	\resizebox{\linewidth}{!}{
-		\includesvg[pretex=\huge]{../../img/tasks_loop.svg}
-	}
-\end{figure*}
-
-\paragraph{Destrucción de tareas}
-
-Cuando se desea destruir una tarea de usuario se ejecutan los siguientes pasos:
-
-\begin{enumerate}
-	\item{Se liberan todas las páginas de usuario utilizadas. Para eso se utiliza el
-	      bitmap de direcciones virtuales de página y se liberan una a una.}
-	\item{(TODO) Se liberan todas las páginas utilizadas por el kernel para esta
-	      tarea, como para standard input y standard output.}
-	\item{Se libera la página de kernel utilizada para el bitmap de direcciones
-	      virtuales de páginas.}
-	\item{Se limpia el bit `Present' de la GDT.}
-	\item{Se marca el task block como `TASK_SLOT_FREE'.}
-\end{enumerate}
-
-\paragraph{Función `end_utask'}
+\subsubsection{Función `end_utask'}
 
 Dado un `task_id' libera los recursos utilizados por la tarea y la quita del
 ciclo de ejecución de tareas (De-schedule).
@@ -895,6 +1178,7 @@ implementación de fOS.
 \begin{lstlisting}[
   language=C,
   caption=src/tasks.c:end_utask,
+  label=src/tasks.c:end_utask,
   breaklines]
 size_t end_utask(task_id_t task_id) {
   size_t gdt_id;
@@ -933,18 +1217,7 @@ size_t end_utask(task_id_t task_id) {
 }
 \end{lstlisting}
 
-\paragraph{Seleccionar una tarea}
-
-Para poder seleccionar una tarea, se define una variable `selected_task' y se
-ejecuta la función `tasks_input_process' en cada interrupción de teclado. Si la
-tecla apretada es `<Tab>' se incrementa `selected_task' en uno y se corre el
-puntero de lectura del standard output al comienzo para que durante la próxima
-ejecución de `tasks_screen_update' se utilice la pantalla completa.
-
-Finalmente, se actualiza el buffer interno de eventos del controlador de
-teclado.
-
-\paragraph{Función `tasks_input_process'}
+\subsubsection{Función `tasks_input_process'}
 
 Dado un scancode de parte de la interrupción de teclado, actualiza las
 las estructuras compartidas, captura las teclas reservadas como `<Tab>' y
@@ -954,6 +1227,7 @@ teclado.
 \begin{lstlisting}[
   language=C,
   caption=src/tasks.c:tasks_input_process,
+  label=src/tasks.c:tasks_input_process,
   breaklines]
 void tasks_input_process(uint8_t scancode) {
   uint8_t *keyboard_state = (uint8_t *)&ENVIRONMENT->keyboard;
@@ -981,92 +1255,7 @@ void tasks_input_process(uint8_t scancode) {
 }
 \end{lstlisting}
 
-\paragraph{Tareas de kernel}
-
-Para las tareas de kernel, todos los procesos son similares, pero se utilizan
-menos recursos. Por ejemplo, no se utiliza un bitmap para direcciones
-virtuales.
-
-\subsubsection{Posibles mejoras}
-
-\begin{enumerate}
-	\item{Capacidad de bloquear ejecución de tareas con un nuevo estado `TASK_BLOCKED'
-	      para situaciones donde debemos esperar que los recursos estén disponibles.}
-	\item{Estructura de árbol de tareas. Una tarea podría disparar muchas subtareas de
-	      las cuales espera valores de retorno. Hoy en día no existe comunicación entre
-	      ellas.}
-	\item{Al cambiar de tarea seleccionada se lee mucho contenido del standard output
-	      y probablemente impacte el rendimiento. Se puede implementar una función que
-	      calcule el offset justo para utilizar toda la pantalla, y nada más.}
-\end{enumerate}
-
-\subsubsection{Referencias}
-
-\begin{enumerate}
-	\item{\href{https://en.wikipedia.org/wiki/Process_control_block}{Wikipedia:Process Control Block}}
-	\item{\href{https://linux-kernel-labs.github.io/refs/heads/master/lectures/processes.html}{linux-kernel-labs}}
-	\item{\href{https://dev.to/vadher_nikunj_47e8c86d866/taskstruct-in-the-linux-kernel-every-field-explained-5269}{Dev.to}}
-\end{enumerate}
-
 \subsection{Unidad de manejo de memoria (MMU)}
-
-\subsubsection{Descripción}
-
-La unidad de manejo de memoria se encarga de mantener las estructuras de
-paginación y de controlar qué recursos de memoria están disponibles. Provee las
-funciones necesarias para mapear en los directorios de páginas de cada tarea.
-
-\subsubsection{Decisiones de diseño}
-
-\begin{figure*}
-	\caption{Mapa de memoria}
-	\label{fig:memory_layout}
-	\centering
-	\includesvg[width=\linewidth]{../../img/memory_layout.svg}
-\end{figure*}
-
-fOS hereda el diseño del mapa de memoria del kernel de AyOC2. Ver figura
-\ref{fig:memory_layout}. Divide la memoria en dos. La parte baja para el kernel
-y la parte alta para el usuario. En cada una de esas secciones existe una
-región de páginas libres para utilizar a demanda.
-
-Pero el kernel de AyOC2 mantenía un puntero a la dirección de ``la última página
-libre'', el cual incrementaba en cada pedido. Esto claramente falla cuando
-desbordamos la variable y retornamos al comienzo. Incluso si tuviéramos el
-cuidado de no escribir sobre las páginas de código, ya no recordaríamos qué
-páginas están ocupadas. Por lo tanto, se decide descartar este método.
-
-Se elige, en cambio, realizar el seguimiento de páginas libres a partir de
-bitmaps. Cada bit seteado representa una página ocupada y cada bit limpio
-representa una página libre.
-
-Existen dos bitmaps, uno para las páginas libres de kernel y uno para las
-páginas libres de usuario. Además existe un bitmap por tarea que cumple la
-misma función pero por direcciones virtuales de páginas.
-
-Y cada bitmap ocupa una página entera.
-
-Por lo tanto, en todo momento existen \(|Tareas| + 2\) páginas ocupadas por
-bitmaps en el kernel. Sin incluir las tareas de kernel.
-
-La MMU provee interfaces de pedido de memoria `mmu_pfalloc' (Función
-\ref{par:función_mmu_pfalloc}) y de liberación de memoria `mmu_pffree`
-(Función \ref{par:función_mmu_pffree}).
-
-Para mapear páginas se espera como parámetro el identificador de la tarea y
-la cantidad de páginas a mapear. La MMU garantiza que las páginas mapeadas son
-contiguas en espacio virtual, pero no necesariamente en espacio físico. Y
-devuelve un puntero al comienzo de la primera página.
-
-Para liberar páginas se espera como parámetro el identificador único de la tarea
-y la dirección virtual de la página. En este caso no devuelve nada.
-
-Notar que en el caso de liberar, la MMU espera que si la tarea mapeó múltiples
-páginas contiguas, las libere una por una\footnote{Esto no se encuentra
-	implementado actualmente. Pero debería estar en la mini-libc que se le provee
-	a las tareas.}.
-
-\subsubsection{Implementación}
 
 En la implementación los bitmaps de páginas libres ocupan una página cada uno.
 O sea, 4 KiB. Y en 4 KiB hay 4096 bytes o 32768 bits. Por lo tanto, se proveen
@@ -1100,7 +1289,7 @@ O sea, 4 KiB. Y en 4 KiB hay 4096 bytes o 32768 bits. Por lo tanto, se proveen
 	Esto también decidimos ignorarlo \ldots
 \end{warningbox}
 
-\paragraph{Función `mmu_init'}
+\subsubsection{Función `mmu_init'}
 
 Esta es la función llamada por `kernel.c' al momento de iniciar la MMU. Se
 encarga de inicializar el directorio de páginas del kernel, de habilitar la
@@ -1109,6 +1298,7 @@ paginación y preparar los bitmaps de páginas libres.
 \begin{lstlisting}[
   language=C,
   caption=src/mmu.c:mmu_init,
+  label=src/mmu.c:mmu_init,
   breaklines]
 void mmu_init() {
   paddr_t page_directory = mmu_init_kernel_dir();
@@ -1121,7 +1311,7 @@ void mmu_init() {
 Iniciar los bitmaps es simplemente limpiar todos los bits de las páginas de
 memoria donde se alojan.
 
-\paragraph{Función `mmu_map_page'}
+\subsubsection{Función `mmu_map_page'}
 
 Dado un `cr3', una dirección virtual de memoria `virt', una dirección física
 de memoria `phy' y una máscara de atributos `attr', mapea las páginas
@@ -1132,6 +1322,7 @@ virtuales y físicas correspondientes\footnote{Esta función impacta fuertemente
 \begin{lstlisting}[
   language=C,
   caption=src/mmu.c:mmu_map_page,
+  label=src/mmu.c:mmu_map_page,
   breaklines]
 void mmu_map_page(uint32_t cr3, vaddr_t virt, paddr_t phy, uint32_t attrs) {
   uint32_t pd_index = VIRT_PAGE_DIR(virt);
@@ -1172,7 +1363,7 @@ void mmu_map_page(uint32_t cr3, vaddr_t virt, paddr_t phy, uint32_t attrs) {
 }
 \end{lstlisting}
 
-\paragraph{Función `mmu_unmap_page'}
+\subsubsection{Función `mmu_unmap_page'}
 
 Dado un `cr3' y una dirección virtual de memoria `virt', desmapea la página
 física correspondiente marcandola como ``no presente''\footnote{Esta función impacta fuertemente el rendimiento del sistema ya que invalida todo
@@ -1181,6 +1372,7 @@ física correspondiente marcandola como ``no presente''\footnote{Esta función i
 \begin{lstlisting}[
   language=C,
   caption=src/mmu.c:mmu_unmap_page,
+  label=src/mmu.c:mmu_unmap_page,
   breaklines]
 paddr_t mmu_unmap_page(uint32_t cr3, vaddr_t virt) {
   uint32_t pd_index = VIRT_PAGE_DIR(virt);
@@ -1202,7 +1394,7 @@ paddr_t mmu_unmap_page(uint32_t cr3, vaddr_t virt) {
 }
 \end{lstlisting}
 
-\paragraph{Función `mmu_kpfalloc'}
+\subsubsection{Función `mmu_kpfalloc'}
 
 Kernel page frame allocator.
 
@@ -1213,6 +1405,7 @@ física de la primera página.
 \begin{lstlisting}[
   language=C,
   caption=src/mmu.c:mmu_kpfalloc,
+  label=src/mmu.c:mmu_kpfalloc,
   breaklines]
 paddr_t mmu_kpfalloc(size_t pages) {
   // Search for free contiguous pages on kernel space bitmap.
@@ -1228,7 +1421,7 @@ paddr_t mmu_kpfalloc(size_t pages) {
 }
 \end{lstlisting}
 
-\paragraph{Función `mmu_upfalloc'}
+\subsubsection{Función `mmu_upfalloc'}
 
 User page frame allocator.
 
@@ -1239,6 +1432,7 @@ física de la primera página.
 \begin{lstlisting}[
   language=C,
   caption=src/mmu.c:mmu_upfalloc,
+  label=src/mmu.c:mmu_upfalloc,
   breaklines]
 paddr_t mmu_upfalloc(size_t pages) {
   // Search for free contiguous pages on user space bitmap.
@@ -1254,19 +1448,19 @@ paddr_t mmu_upfalloc(size_t pages) {
 }
 \end{lstlisting}
 
-\paragraph{Función `mmu_pfalloc'}
-\label{par:función_mmu_pfalloc}
+\subsubsection{Función `mmu_pfalloc'}
 
 Page frame allocator.
 
 Dada una tarea `task_id' y un número de páginas `n', busca una secuencia de `n'
 páginas libres contiguas en el bitmap de espacio virtual de la tarea `task_id'.
 Luego por cada dirección virtual de página mapea la primera página libre en el
-área de usuario. Ver figura \ref{fig:mmu_pfalloc}.
+área de usuario. (Ver figura \ref{fig:mmu_pfalloc}.)
 
 \begin{lstlisting}[
   language=C,
   caption=src/mmu.c:mmu_pfalloc,
+  label=src/mmu.c:mmu_pfalloc,
   breaklines]
 void *mmu_pfalloc(task_id_t task_id, size_t pages) {
   task_block_t *tb = get_task_block(task_id);
@@ -1305,8 +1499,7 @@ void *mmu_pfalloc(task_id_t task_id, size_t pages) {
 	}
 \end{figure*}
 
-\paragraph{Función `mmu_pffree'}
-\label{par:función_mmu_pffree}
+\subsubsection{Función `mmu_pffree'}
 
 Page frame free.
 
@@ -1317,6 +1510,7 @@ desmapea.
 \begin{lstlisting}[
   language=C,
   caption=src/mmu.c:mmu_pffree,
+  label=src/mmu.c:mmu_pffree,
   breaklines]
 void mmu_pffree(task_id_t task_id, vaddr_t virt) {
   kassert(virt % PAGE_SIZE == 0, "vaddr is not a page frame address.");
@@ -1344,99 +1538,7 @@ void mmu_pffree(task_id_t task_id, vaddr_t virt) {
 }
 \end{lstlisting}
 
-\subsubsection{Posibles mejoras}
-
-\begin{enumerate}
-	\item{Muchas partes del kernel aún utilizan regiones de memoria mapeadas
-	      estáticamente porque así era diseñado el kernel de AyOC2. Aquí se podría
-	      utilizar el mapa de memoria que entrega el bootloader.}
-	\item{Evitar refrescar el TLB entero cada vez que se mapea o desmapea una página.}
-	\item{Implementar el allocator de K\&R que se implementó para la mini-libc de tareas
-	      de usuario, pero para uso interno del kernel. Permitiendo un uso más eficiente
-	      de la memoria.}
-	\item{Utilizar spinlocks, semáforos y otras estructuras defensivas para los
-	      accesos a las estructuras, como los bitmaps.}
-	\item{No dividir más entre páginas de kernel y de usuario. La MMU podría seguirlas
-	      mezcladas.}
-	\item{La función del bitmap de espacio virtual puede ser cumplida por el page
-	      directory y las page tables. Liberando al menos una página por tarea.}
-	\item{Pobre encapsulamiento. Las funciones `mmu_pfalloc' y `mmu_pffree' no deberían
-	      tener que buscar el CR3 y el bitmap de tarea en el módulo de tareas. Sino, que
-	      deberían recibirlo por parámetro.}
-\end{enumerate}
-
-\subsubsection{Referencias}
-
-\begin{enumerate}
-	\item{\href{https://wiki.osdev.org/Memory_Map_(x86)}{OSDev.org: Memory map}}
-	\item{\href{https://wiki.osdev.org/Page_Frame_Allocation#Bitmap}{OSDev.org: Page frame allocation > Bitmap}}
-\end{enumerate}
-
 \subsection{Syscalls}
-
-\subsubsection{Descripción}
-
-La capa de syscalls provee a las tareas de usuario funciones para interactuar
-con el kernel, requerir o liberar recursos, leer o escribir archivos y disparar
-tareas nuevas o finalizar su propia ejecución.
-
-Causan un cambio de privilegio al ring 0 en el procesador, mientras que las
-tareas se ejecutan en el ring 3, completamente aisladas en su espacio de
-memoria.
-
-\subsubsection{Decisiones de diseño}
-\label{subsubsec:decisiones_de_diseño}
-
-En el kernel de AyOC2 cada syscall era asignada a un número de entrada de la
-tabla de descriptores de interrupción (IDT) del procesador. Pero un simple
-vistazo curioso a la lista de syscalls de un sistema operativo de uso general
-como Linux (`man 2 syscalls`) dispara la siguiente pregunta: \emph{¿Cómo es posible?
-	Si el procesador solo tiene 256 interrupciones posibles... ¡Y además solo 224 de
-	ellas están disponibles para uso externo!}
-
-Otro vistazo curioso soluciona este dilema. Pero esta vez es al código fuente de
-Linux. Hace veintidós años Linus Torvalds subió 6 millones de líneas de código a
-github, entre las cuales en el archivo
-\href{https://github.com/torvalds/linux/blame/v2.6.12/include/asm-i386/unistd.h}{`unistd.h'}
-se encuentra la respuesta.
-
-Así que se eligió pararse sobre los hombros de los gigantes y copiar la técnica.
-Sin olvidar estudiarla para poder entenderla y utilizarla correctamente.
-
-La solución es utilizar un solo vector de interrupción. En este caso el 0x80
-(128). Además se define una tabla que asigna un número a cada syscall posible
-en nuestro sistema. Por ejemplo:
-
-\colorbox[RGB]{240,240,240}{
-	\begin{tabular}{ c l }
-		\hline
-		Número & Syscall \\
-		\hline
-		0      & reboot  \\
-		1      & mmap    \\
-		2      & munmap  \\
-	\end{tabular}
-}
-
-Y definir un orden de asignación de los parámetros de la syscall a los registros
-disponibles en el procesador. El orden es:
-
-\begin{enumerate}
-	\item{`eax' es el número de syscall.}
-	\item{`ebx' es el primer parámetro.}
-	\item{`ecx' es el segundo parámetro.}
-	\item{`edx' es el tercer parámetro.}
-	\item{`esi' es el cuarto parámetro.}
-	\item{`edi' es el quinto parámetro.}
-	\item{`ebp' es el sexto parámetro. (Sí, el base pointer. Hay un truco escondido acá).}
-
-\end{enumerate}
-
-Siguiendo este protocolo, las tareas pueden realizar system calls de hasta
-seis parámetros (Aún no conozco un caso que requiera más) y el kernel los
-interpreta según el contenido del registro `eax'.
-
-\subsubsection{Implementación}
 
 El kernel tiene definidas las siguientes syscalls en `src/unistd.h'
 \footnote{``unistd'' significa ``Unix Standard''. Se utilizó el mismo nombre aunque
@@ -1489,16 +1591,25 @@ el macro `_syscall3' es para declarar syscalls que aceptan 3 parámetros.
   }
 \end{lstlisting}
 
+Como se puede ver en el código, el macro define una función de nombre
+syscall_`name' con parámetros `arg1', `arg2' y `arg3'. Los valores de esos
+parámetros son asignados a cada registro siguiendo el órden estipulado en
+\ref{subsubsec:decisiones_de_diseño}.
+
 Y en `src/unistd.c' el macro es utilizado de la siguiente forma.
 
 \begin{lstlisting}[
   language=C,
   caption=src/unistd.c:syscall_read,
+  label=src/unistd.c:syscall_read,
   breaklines]
 _syscall3(int, read, size_t, fd, void *, buf, size_t, count);
 \end{lstlisting}
 
-\paragraph{Interrupción 128 (0x80)}
+Lo cual al expandir define una función
+\lstinline|int syscall_read(size_t fd, void *buf, size_t count)|.
+
+\subsubsection{Interrupción 128 (0x80)}
 
 Es la función de entrada para todas las syscalls del kernel. Recibe los
 parámetros por orden de registros según lo expuesto en la sección 
@@ -1507,6 +1618,7 @@ parámetros por orden de registros según lo expuesto en la sección
 \begin{lstlisting}[
   language={[x86masm]Assembler},
   caption=src/isr.asm:_isr128,
+  label=src/isr.asm:_isr128,
   breaklines]
 global _isr128
 _isr128:
@@ -1525,15 +1637,16 @@ _isr128:
  iret
 \end{lstlisting}
 
-\paragraph{Función `syscall_handler'}
+\subsubsection{Función `syscall_handler'}
 
-Funciona como un demultiplexador que dependiendo del número de syscall, 
-interpreta los parámetros en el contexto correcto y ejecuta la función 
+Funciona como un demultiplexador que dependiendo del número de syscall,
+interpreta los parámetros en el contexto correcto y ejecuta la lógica
 esperada para esa syscall.
 
 \begin{lstlisting}[
   language=C,
   caption=src/syscalls.c:syscall_handler,
+  label=src/syscalls.c:syscall_handler,
   breaklines]
 long syscall_handler(long sysc_nr, long arg1, long arg2, long arg3, long arg4,
                      long arg5, long arg6) {
@@ -1558,64 +1671,7 @@ long syscall_handler(long sysc_nr, long arg1, long arg2, long arg3, long arg4,
   // Y mas casos...
 \end{lstlisting}
 
-\subsubsection{Posibles mejoras}
-
-\begin{enumerate}
-  \item{Validación de los parámetros recibidos. Matar la tarea si los contenidos de
-las llamadas no son correctos o devolver códigos de error.}
-\end{enumerate}
-
-\subsubsection{Referencias}
-
-\begin{itemize}
-  \item{Intel manual Volume 1 Table 6-1. Exceptions and Interrupts}
-  \item{Manual de Linux `man 2 syscalls'}
-  \item{\href{https://github.com/torvalds/linux/blame/v2.6.12/include/asm-i386/unistd.h}{Linux v2.6.12: unistd.h}}
-  \item{\href{https://gcc.gnu.org/onlinedocs/gcc/Simple-Constraints.html}{Manual de GCC: Simple Constraints}}
-  \item{\href{https://gcc.gnu.org/onlinedocs/gcc/Machine-Constraints.html}{Manual de GCC: Machine Constraints}}
-\end{itemize}
-
 \subsection{Sistema virtual de archivos (VFS)}
-
-\subsubsection{Descripción}
-
-El sistema virtual de archivos provee una abstracción de la implementación
-específica de cada archivo real. Esto permite al kernel manipular todos los
-archivos utilizando la misma interfaz sin preocuparse por detalles internos. Por
-ejemplo, un archivo en memoria es utilizado con las mismas funciones del VFS que
-un archivo en disco o un dispositivo como el teclado.
-
-\subsubsection{Decisiones de diseño}
-
-El VFS es conformado por una interfaz de funciones de manipulación de archivos,
-una tabla de ``\emph{dispositivos montados}'' (mountpoints) y una tabla de
-archivos abiertos.
-
-Los mountpoints son estructuras de datos que conectan el archivo a la
-implementación específica de su dispositivo. Esto se logra con punteros a las
-funciones específicas de los controladores de cada dispositivo. Y las funciones
-de la interfaz del VFS solo distribuyen los contenidos de los pedidos.
-
-Los archivos son identificados con una estructura llamada ``file descriptor'',
-aunque también se utiliza ese nombre para referirse a la posición en la tabla
-de archivos abiertos.
-
-Es importante destacar que un archivo puede tener diferentes file descriptors
-para la tarea y para el VFS. O sea, el módulo de tareas le asigna un file
-descriptor específico de la tarea a un file descriptor devuelto por el VFS.
-
-Por ejemplo, el file descriptor 0 de una tarea puede ser el file descriptor 5
-del VFS. Ver figura \ref{fig:vfs_diagram}.
-
-\begin{figure*}
-	\caption{Diagrama de VFS}
-	\label{fig:vfs_diagram}
-  	\resizebox{\linewidth}{!}{
-      \includesvg[pretex=\Large]{../../img/vfs_diagram.svg}
-	}
-\end{figure*}
-
-\subsubsection{Implementación}
 
 El VFS al iniciar (Ver listing \ref{src/vfs.c:vfs_init}) carga el mountpoint
 principal en el path `/'. Luego monta el teclado y la pantalla en las
@@ -1627,11 +1683,11 @@ deben ser utilizadas para todos los archivos dentro de ese mountpoint.
 
 Para buscar archivos se utilizan ``Paths''. Una seguidilla de nombres separados
 por el caracter especial `/'. Solo se aceptan paths completos, o sea, que
-comienzen con el separador. Por ejemplo, `/path/completo'.
+comienzen con el separador, por ejemplo, `/path/completo'.
 
-Primero se busca el mountpoint (Ver listing 
-\ref{src/vfs.c:get_mountpoint}) al que pertenece el archivo y luego se
-pasa el resto del path a la implementación específica del sistema de archivos.
+Para operar un archivo primero se busca el mountpoint (Ver listing 
+\ref{src/vfs.c:get_mountpoint}) al que pertenece y luego se pasa el resto del
+path a la implementación específica del sistema de archivos.
 
 Las operaciones implementadas son:
 
@@ -1645,7 +1701,7 @@ Las operaciones implementadas son:
   \item{fstat}
 \end{itemize}
 
-\paragraph{struct `mountpoint_t'}
+\subsubsection{struct `mountpoint_t'}
 
 La representación interna de un mountpoint en el VFS.
 
@@ -1661,7 +1717,7 @@ typedef struct {
 } mountpoint_t;
 \end{lstlisting}
 
-\paragraph{struct `fs_operations_t'}
+\subsubsection{struct `fs_operations_t'}
 
 Las posibles operaciones de archivos. Esta estructura son todos los punteros
 a las implementaciones específicas.
@@ -1681,7 +1737,7 @@ typedef struct {
 } fs_operations_t;
 \end{lstlisting}
 
-\paragraph{struct `file_descriptor_t'}
+\subsubsection{struct `file_descriptor_t'}
 
 La representación interna de un descriptor de archivo. Posee la información
 necesaria para interactuar con el archivo, como el puntero a su mountpoint y
@@ -1704,7 +1760,7 @@ typedef struct file_descriptor_t {
 } file_descriptor_t;
 \end{lstlisting}
 
-\paragraph{Función `vfs_init'}
+\subsubsection{Función `vfs_init'}
 
 La función llamada durante la inicialización del kernel (Ver listing
 \ref{src/kernel.c:cmain}).
@@ -1732,7 +1788,7 @@ void vfs_init() {
 }
 \end{lstlisting}
 
-\paragraph{Función `vfs_mount'}
+\subsubsection{Función `vfs_mount'}
 
 Dado un tipo de sistema de archivos `fs_type' y un path `target', crea un
 mountpoint en la tabla de mountpoints y mapea las funciones de la interfaz a las
@@ -1772,9 +1828,9 @@ int vfs_mount(char *device, char *target, char *fs_type) {
 :
 \end{lstlisting}
 
-\paragraph{Función `get_mountpoint'}
+\subsubsection{Función `get_mountpoint'}
 
-Dado un path, devuelve un puntero al mounpoint "mas profundo" en la rama
+Dado un path, devuelve un puntero al mounpoint ``más profundo'' en la rama
 definida por el path.
 
 \begin{lstlisting}[
@@ -1803,7 +1859,7 @@ mountpoint_t *get_mountpoint(const char *path) {
 }
 \end{lstlisting}
 
-\paragraph{Función `vfs_open'}
+\subsubsection{Función `vfs_open'}
 
 Dado un `path` y `flags`, busca el mountpoint al que pertenece ese path, y llama
 su función `open` con ese `path` y `flags`. Si el controlador devuelve un
@@ -1853,6 +1909,189 @@ int vfs_open(const char *path, int flags, ...) {
   return vfs_id;
 }
 \end{lstlisting}
+
+\subsubsection{Función `vfs_read'}
+
+Dado un file descriptor `vfs_fd_id', un puntero a un buffer `buf', y una
+cantidad de bytes `nbytes', llama la función `read' con el file descriptor
+específico del controlador de archivos y con el mismo `buf' y `nbytes'. Luego
+actualiza los punteros de lectura en la tabla de archivos abiertos con la
+respuesta.
+
+La función `read' del controlador específico probablemente copie los contenidos
+del archivo a el buffer `buf', desde el puntero de lectura hasta `nbytes' o
+final del archivo. Pero no necesariamente. Se debe consultar la implementación
+específica para cada caso.
+
+\begin{lstlisting}[
+  language=C,
+  caption=src/vfs.c:vfs_read,
+  label=src/vfs.c:vfs_read,
+  breaklines]
+int vfs_read(size_t vfs_fd_id, void *buf, size_t nbytes) {
+  file_descriptor_t *vfs_fd = &vfs_open_files[vfs_fd_id];
+  int bytes_read = 0;
+
+  if (vfs_fd->status == FREE) {
+    return ERROR;
+  }
+
+  mountpoint_t *mp = vfs_fd->mountpoint;
+  int fs_specific_id = vfs_fd->fs_file_id;
+  bytes_read = mp->operations->read(fs_specific_id, buf, nbytes);
+
+  if (vfs_fd->buf_read_pos + nbytes < vfs_fd->file_size) {
+    vfs_fd->buf_read_pos += nbytes;
+  } else {
+    vfs_fd->buf_read_pos = vfs_fd->file_size;
+  }
+
+  return bytes_read;
+}
+\end{lstlisting}
+
+\subsubsection{Función `vfs_write'}
+
+Dado un file descriptor `vfs_fd_id', un puntero a un buffer `buf' y una cantidad
+de bytes `nbytes', llama la función `write' con el file descriptor específico
+del controlador de archivos y con el mismo `buf' y `nbytes'. Luego actualiza
+los punteros de escritura en la tabla de archivos abiertos con la respuesta.
+
+Igual que en la función `vfs_read', la implementación específica se debe
+consultar al controlador específico.
+
+\begin{lstlisting}[
+  language=C,
+  caption=src/vfs.c:vfs_write,
+  label=src/vfs.c:vfs_write,
+  breaklines]
+int vfs_write(size_t vfs_fd_id, void *buf, size_t nbytes) {
+  file_descriptor_t *vfs_fd = &vfs_open_files[vfs_fd_id];
+  int bytes_written = 0;
+
+  if (vfs_fd->status == FREE) {
+    return ERROR;
+  }
+
+  mountpoint_t *mp = vfs_fd->mountpoint;
+  int fs_specific_id = vfs_fd->fs_file_id;
+  bytes_written = mp->operations->write(fs_specific_id, buf, nbytes);
+
+  vfs_fd->buf_write_pos += bytes_written;
+  if (vfs_fd->buf_write_pos > vfs_fd->file_size) {
+    vfs_fd->file_size = vfs_fd->buf_write_pos;
+  }
+
+  return bytes_written;
+}
+\end{lstlisting}
+
+\subsubsection{Función `vfs_close'}
+
+Dado un file descriptor `vfs_fd_id', llama la función `close' específica del
+mountpoint con su file descriptor interno y luego libera la posición en la
+tabla de archivos abiertos.
+
+\begin{lstlisting}[
+  language=C,
+  caption=src/vfs.c:vfs_close,
+  label=src/vfs.c:vfs_close,
+  breaklines]
+int vfs_close(size_t vfs_fd_id) {
+  file_descriptor_t *vfs_fd = &vfs_open_files[vfs_fd_id];
+
+  if (vfs_fd->status == FREE) {
+    return 0;
+  }
+
+  mountpoint_t *mp = vfs_fd->mountpoint;
+  int fs_specific_id = vfs_fd->fs_file_id;
+  int fs_close_res = mp->operations->close(fs_specific_id);
+
+  if (fs_close_res == 0) {
+    vfs_fd->status = FREE;
+  }
+
+  return fs_close_res;
+}
+\end{lstlisting}
+
+\subsubsection{Función `vfs_lseek'}
+
+Dado un file descriptor `vfs_fd_id', una cantidad `offset' y un punto de partida
+`whence', llama la función `lseek' específica del mountpoint. La cual mueve los
+punteros de escritura y lectura por `offset' bytes según `whence' defina.
+
+\begin{lstlisting}[
+  language=C,
+  caption=src/vfs.c:vfs_lseek,
+  label=src/vfs.c:vfs_lseek,
+  breaklines]
+/**\def SEEK_SET
+ * \brief The file offset is set to the given offset.
+ *
+ * \def SEEK_CUR
+ * \brief The file offset is set to the current location plus the given offset.
+ *
+ * \def SEEK_END
+ * \brief The file offset is set to the size of the file plus the given offset.
+ */
+#define SEEK_SET 0
+#define SEEK_CUR 1
+#define SEEK_END 2
+
+int vfs_lseek(size_t vfs_fd_id, int offset, int whence) {
+  file_descriptor_t *vfs_fd = &vfs_open_files[vfs_fd_id];
+  int res_offset = 0;
+
+  mountpoint_t *mp = vfs_fd->mountpoint;
+  int fs_specific_id = vfs_fd->fs_file_id;
+  res_offset = mp->operations->lseek(fs_specific_id, offset, whence);
+
+  return res_offset;
+}
+\end{lstlisting}
+
+\subsubsection{Función `vfs_stat'}
+
+Dado un `path' y un puntero a un buffer `statbuf', llama la función `stat'
+específica del mountpoint. Se escribe en `statbuf' una estructura que describe
+el archivo.
+
+Actualmente, la estructura es el file descriptor.
+
+\begin{lstlisting}[
+  language=C,
+  caption=src/vfs.c:vfs_stat,
+  label=src/vfs.c:vfs_stat,
+  breaklines]
+void vfs_stat(const char *path, stat_t *statbuf) {
+  mountpoint_t *m = get_mountpoint(path);
+  m->operations->stat(path, statbuf);
+}
+\end{lstlisting}
+
+\subsubsection{Función `vfs_fstat'}
+
+Dado un file descriptor `vfs_fd_id' y un puntero a un buffer `statbuf', realiza
+la misma operación que `vfs_stat'.
+
+\begin{lstlisting}[
+  language=C,
+  caption=src/vfs.c:vfs_fstat,
+  label=src/vfs.c:vfs_fstat,
+  breaklines]
+void vfs_fstat(size_t vfs_fd_id, stat_t *statbuf) {
+  file_descriptor_t *fd = &vfs_open_files[vfs_fd_id];
+  int specific_fd = fd->fs_file_id;
+  fd->mountpoint->operations->fstat(specific_fd, statbuf);
+}
+\end{lstlisting}
+
+
+\section{Resultados}
+
+\section{Conclusiones}
 
 
 \end{document}
